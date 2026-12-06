@@ -1905,6 +1905,9 @@ To create/register a plugin, you have to :
   #if !defined(USES_P178) && defined(ESP32)
     #define USES_P178   // Extra IO - LU9685 Servo controller
   #endif
+  #if !defined(USES_P179) && defined(ESP32)
+    #define USES_P179   // Energy (Heat) - OpenTherm boiler
+  #endif
 #endif // ifdef PLUGIN_SET_COLLECTION_H
 
 // Collection of all energy related plugins.
@@ -2486,6 +2489,9 @@ To create/register a plugin, you have to :
   #if !defined(USES_P178) && defined(ESP32)
     #define USES_P178   // Extra IO - LU9685 Servo controller
   #endif
+  #if !defined(USES_P179) && defined(ESP32)
+    #define USES_P179   // Energy (Heat) - OpenTherm boiler
+  #endif
   #if !defined(USES_P180) && defined(ESP32)
     #define USES_P180   // Generic - I2C Generic
   #endif
@@ -3048,6 +3054,9 @@ To create/register a plugin, you have to :
   #endif
   #ifndef USES_P178
     #define USES_P178   // Extra IO - LU9685 Servo controller
+  #endif
+  #ifndef USES_P179
+    #define USES_P179   // Energy (Heat) - OpenTherm boiler
   #endif
 
   #ifndef USES_P180

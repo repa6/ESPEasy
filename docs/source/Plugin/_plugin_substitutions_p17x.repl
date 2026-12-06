@@ -95,3 +95,17 @@
 .. |P178_maintainer| replace:: `TD-er`
 .. |P178_compileinfo| replace:: `.`
 .. |P178_usedlibraries| replace:: `.`
+
+.. |P179_name| replace:: :cyan:`OpenTherm boiler`
+.. |P179_type| replace:: :cyan:`Energy (Heat)`
+.. |P179_typename| replace:: :cyan:`Energy (Heat) - OpenTherm boiler`
+.. |P179_porttype| replace:: `.`
+.. |P179_status| replace:: :yellow:`COLLECTION H` :yellow:`CLIMATE B`
+.. |P179_status_lb| replace:: `.`
+.. |P179_github| replace:: P179_OpenTherm.ino
+.. _P179_github: https://github.com/letscontrolit/ESPEasy/blob/mega/src/_P179_OpenTherm.ino
+.. |P179_usedby| replace:: `OpenTherm compatible boilers (via an OpenTherm adapter)`
+.. |P179_shortinfo| replace:: `Control and monitor an OpenTherm boiler`
+.. |P179_maintainer| replace:: `repa6`
+.. |P179_compileinfo| replace:: `.`
+.. |P179_usedlibraries| replace:: `https://github.com/ihormelnyk/opentherm_library (v1.1.5)`
