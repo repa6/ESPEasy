@@ -301,7 +301,76 @@ void P179_data_struct::checkOnlineState() {
   }
 }
 
+void P179_data_struct::logStatus() const {
+  if (!_online) {
+    if (loglevelActiveFor(LOG_LEVEL_ERROR)) {
+      String log = F("OT   : Offline, ");
+
+      if (_successCount == 0) {
+        log += F("no valid reply from boiler since start");
+      } else {
+        log += strformat(F("no valid reply for %lu s"), static_cast<unsigned long>(timePassedSince(_lastSuccess) / 1000));
+      }
+      log += strformat(F(" (errors: %lu)"), static_cast<unsigned long>(_errorCount));
+      addLog(LOG_LEVEL_ERROR, log);
+    }
+    return;
+  }
+
+  if (!loglevelActiveFor(LOG_LEVEL_INFO)) {
+    return;
+  }
+  String log;
+  log.reserve(200);
+  log += F("OT   : Online");
+
+  if (_statusValid) {
+    log += strformat(F(", CH: %s (%s), DHW: %s (%s), flame: %s"),
+                     (_status & P179_STATUS_CH_ACTIVE) ? "on" : "off",
+                     _chEnabled ? "enabled" : "disabled",
+                     (_status & P179_STATUS_DHW_ACTIVE) ? "on" : "off",
+                     _dhwEnabled ? "enabled" : "disabled",
+                     (_status & P179_STATUS_FLAME) ? "on" : "off");
+
+    if (_status & P179_STATUS_FAULT) {
+      log += strformat(F(", FAULT (ASF: 0x%02X, OEM: %u)"), _asfFlags, static_cast<unsigned int>(_oemFault));
+    }
+  }
+
+  const struct {
+    const __FlashStringHelper *label;
+    float                      value;
+    const __FlashStringHelper *unit;
+  } values[] = {
+    { F("Tflow"),      _tFlow,      F("C") },
+    { F("Treturn"),    _tReturn,    F("C") },
+    { F("Tdhw"),       _tDHW,       F("C") },
+    { F("Tset"),       _tSet,       F("C") },
+    { F("Modulation"), _modulation, F("%") },
+    { F("Pressure"),   _pressure,   F("bar") },
+  };
+
+  for (const auto& v : values) {
+    if (!isnan(v.value)) {
+      log += F(", ");
+      log += v.label;
+      log += ':';
+      log += ' ';
+      log += toString(v.value, 1);
+      log += v.unit;
+    }
+  }
+  log += strformat(F(", setpoint: %sC (ok: %lu, errors: %lu)"),
+                   toString(_chSetpoint, 1).c_str(),
+                   static_cast<unsigned long>(_successCount),
+                   static_cast<unsigned long>(_errorCount));
+  addLog(LOG_LEVEL_INFO, log);
+}
+
 bool P179_data_struct::plugin_read(struct EventStruct *event) {
+  // Called at the task Interval: periodic status log of the connection and the boiler state
+  logStatus();
+
   if (!_online) {
     return false;
   }

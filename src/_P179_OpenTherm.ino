@@ -6,6 +6,7 @@
 // #######################################################################################################
 
 /** Changelog:
+ * 2026-12-07 repa6: Periodic status log (at the task Interval) with the connection state and the boiler state
  * 2026-12-06 repa6: Port of the 2019 OpenTherm boiler plugin by okar1 (okar1/ESPEasy-OpenTherm, then P082)
  *                   to the current plugin structure. Uses the OpenTherm library by Ihor Melnyk (v1.1.5).
  *                   - Non-blocking communication (async requests, polled 50x per second)

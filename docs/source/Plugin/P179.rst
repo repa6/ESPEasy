@@ -70,6 +70,16 @@ Data Acquisition
 
 When no valid reply is received from the boiler for 10 seconds, no data is sent until the communication is restored.
 
+At every **Interval** the plugin also writes a status line to the log:
+
+* When connected, at INFO level: the CH and DHW state (active and enabled), flame, a fault with its ASF flags and OEM code, the received temperatures, modulation and pressure, the CH setpoint, and the number of successful and failed requests. For example:
+
+  ``OT   : Online, CH: on (enabled), DHW: off (enabled), flame: on, Tflow: 52.3C, Treturn: 41.0C, Tdhw: 48.5C, Tset: 55.0C, Modulation: 32.0%, Pressure: 1.4bar, setpoint: 55.0C (ok: 1520, errors: 3)``
+
+* When there's no connection, at ERROR level: how long ago the last valid reply was received, and the number of failed requests.
+
+Changes in the connection (connected / no valid reply) are also logged right away.
+
 Values
 ^^^^^^
 

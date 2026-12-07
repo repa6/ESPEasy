@@ -69,6 +69,7 @@ private:
   void          handleResponse(unsigned long           response,
                                OpenThermResponseStatus status);
   void          checkOnlineState();
+  void          logStatus() const;
 
   OpenTherm *_ot = nullptr;
   int8_t     _pinIn;
