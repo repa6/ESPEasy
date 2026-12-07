@@ -80,6 +80,17 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
         options[i] = P179_data_struct::valueName(static_cast<P179_value_e>(i), true);
       }
 
+      // Show the actual (possibly migrated) selection, so it is stored on Submit
+      int selected[VARS_PER_TASK];
+
+      for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
+        selected[i] = static_cast<int>(P179_data_struct::getSelectedValue(event, i));
+      }
+
+      for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
+        PCONFIG(P179_QUERY1_CONFIG_POS + i) = selected[i];
+      }
+
       for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
         sensorTypeHelper_loadOutputSelector(event, P179_QUERY1_CONFIG_POS + i, i, nrOptions, options);
       }

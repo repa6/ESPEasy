@@ -33,10 +33,6 @@ const __FlashStringHelper* P179_requestName(P179_request_e request) {
   return F("");
 }
 
-  string = toString(value, 2);
-  return true;
-}
-
 } // namespace
 
 P179_data_struct::P179_data_struct(struct EventStruct *event) :
@@ -428,6 +424,17 @@ uint8_t P179_data_struct::valueDecimals(P179_value_e value) {
 }
 
 P179_value_e P179_data_struct::getSelectedValue(struct EventStruct *event, uint8_t varNr) {
+  // Tasks created before the values were selectable have all selections at 0:
+  // use the previous fixed values Tflow, Tset, Modulation, Status
+  bool allZero = true;
+
+  for (uint8_t i = 0; i < VARS_PER_TASK && allZero; ++i) {
+    allZero = PCONFIG(P179_QUERY1_CONFIG_POS + i) == 0;
+  }
+
+  if (allZero) {
+    return static_cast<P179_value_e>(varNr); // Tflow (0), Tset (1), Modulation (2), Status (3)
+  }
   const int choice = PCONFIG(P179_QUERY1_CONFIG_POS + varNr);
 
   if ((choice < 0) || (choice >= static_cast<int>(P179_value_e::NR_VALUES))) {
