@@ -6,6 +6,8 @@
 // #######################################################################################################
 
 /** Changelog:
+ * 2026-12-07 repa6: Read outside temperature (ID 27), add Flame request. The 4 task values are now selectable,
+ *                   Flame, Flame request and Toutside are always shown on the Devices page
  * 2026-12-07 repa6: Periodic status log (at the task Interval) with the connection state and the boiler state
  * 2026-12-06 repa6: Port of the 2019 OpenTherm boiler plugin by okar1 (okar1/ESPEasy-OpenTherm, then P082)
  *                   to the current plugin structure. Uses the OpenTherm library by Ihor Melnyk (v1.1.5).
@@ -28,10 +30,6 @@
 # define PLUGIN_179
 # define PLUGIN_ID_179         179
 # define PLUGIN_NAME_179       "Energy (Heat) - OpenTherm boiler"
-# define PLUGIN_VALUENAME1_179 "Tflow"
-# define PLUGIN_VALUENAME2_179 "Tset"
-# define PLUGIN_VALUENAME3_179 "Modulation"
-# define PLUGIN_VALUENAME4_179 "Status"
 
 # include "./src/PluginStructs/P179_data_struct.h"
 
@@ -49,6 +47,7 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
       dev.VType          = Sensor_VType::SENSOR_TYPE_QUAD;
       dev.FormulaOption  = true;
       dev.ValueCount     = 4;
+      dev.OutputDataType = Output_Data_type_t::Simple;
       dev.SendDataOption = true;
       dev.TimerOption    = true;
       dev.PluginStats    = true;
@@ -64,16 +63,47 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
 
     case PLUGIN_GET_DEVICEVALUENAMES:
     {
-      strcpy_P(ExtraTaskSettings.TaskDeviceValueNames[0], PSTR(PLUGIN_VALUENAME1_179));
-      strcpy_P(ExtraTaskSettings.TaskDeviceValueNames[1], PSTR(PLUGIN_VALUENAME2_179));
-      strcpy_P(ExtraTaskSettings.TaskDeviceValueNames[2], PSTR(PLUGIN_VALUENAME3_179));
-      strcpy_P(ExtraTaskSettings.TaskDeviceValueNames[3], PSTR(PLUGIN_VALUENAME4_179));
+      for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
+        const P179_value_e choice = P179_data_struct::getSelectedValue(event, i);
+        ExtraTaskSettings.setTaskDeviceValueName(i, P179_data_struct::valueName(choice, false));
+        ExtraTaskSettings.TaskDeviceValueDecimals[i] = P179_data_struct::valueDecimals(choice);
+      }
+      break;
+    }
 
-      // Temperatures with 1 decimal, modulation in whole %, 'Status' is a bitmap
-      ExtraTaskSettings.TaskDeviceValueDecimals[0] = 1;
-      ExtraTaskSettings.TaskDeviceValueDecimals[1] = 1;
-      ExtraTaskSettings.TaskDeviceValueDecimals[2] = 0;
-      ExtraTaskSettings.TaskDeviceValueDecimals[3] = 0;
+    case PLUGIN_WEBFORM_LOAD_OUTPUT_SELECTOR:
+    {
+      constexpr int nrOptions = static_cast<int>(P179_value_e::NR_VALUES);
+      const __FlashStringHelper *options[nrOptions];
+
+      for (int i = 0; i < nrOptions; ++i) {
+        options[i] = P179_data_struct::valueName(static_cast<P179_value_e>(i), true);
+      }
+
+      for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
+        sensorTypeHelper_loadOutputSelector(event, P179_QUERY1_CONFIG_POS + i, i, nrOptions, options);
+      }
+      break;
+    }
+
+    case PLUGIN_WEBFORM_SHOW_VALUES:
+    {
+      P179_data_struct *P179_data = static_cast<P179_data_struct *>(getPluginTaskData(event->TaskIndex));
+
+      if (nullptr != P179_data) {
+        // Always show these on the Devices page, also when not selected as task value
+        const P179_value_e extra[] = { P179_value_e::Flame, P179_value_e::FlameReq, P179_value_e::Toutside };
+        uint8_t varNr              = VARS_PER_TASK;
+        TaskValuesWriterHelper data(event);
+        data.setWriteRegularTaskValuesFirst();
+
+        for (const P179_value_e v : extra) {
+          if (!P179_data_struct::isSelectedValue(event, v)) {
+            data.writeCustom(varNr++, P179_data_struct::valueName(v, false), P179_data->getValueString(v));
+          }
+        }
+        success = true;
+      }
       break;
     }
 
@@ -90,6 +120,12 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
       P179_DHW_ENABLED  = 1;
       P179_CH_SETPOINT  = 45.0f;
       P179_DHW_SETPOINT = 0.0f; // Do not send a DHW setpoint
+
+      // Default task values
+      PCONFIG(P179_QUERY1_CONFIG_POS)     = static_cast<int>(P179_value_e::Tflow);
+      PCONFIG(P179_QUERY1_CONFIG_POS + 1) = static_cast<int>(P179_value_e::Tset);
+      PCONFIG(P179_QUERY1_CONFIG_POS + 2) = static_cast<int>(P179_value_e::Modulation);
+      PCONFIG(P179_QUERY1_CONFIG_POS + 3) = static_cast<int>(P179_value_e::Status);
       Settings.TaskDeviceTimer[event->TaskIndex] = 30;
       success = true;
       break;
@@ -126,6 +162,12 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
       P179_DHW_ENABLED  = isFormItemChecked(F("dhw")) ? 1 : 0;
       P179_CH_SETPOINT  = P179_data_struct::limitSetpoint(getFormItemFloat(F("chset")));
       P179_DHW_SETPOINT = P179_data_struct::limitSetpoint(getFormItemFloat(F("dhwset")));
+
+      for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
+        const int pconfigIndex = P179_QUERY1_CONFIG_POS + i;
+        sensorTypeHelper_saveOutputSelector(event, pconfigIndex, i,
+                                            P179_data_struct::valueName(static_cast<P179_value_e>(PCONFIG(pconfigIndex)), false));
+      }
       success           = true;
       break;
     }

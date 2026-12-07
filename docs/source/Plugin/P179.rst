@@ -28,7 +28,7 @@ OpenTherm is a two-wire protocol used between a room thermostat and a central he
 
 The ESP cannot be connected to the OpenTherm wires directly. An OpenTherm adapter is needed, for example the `OpenTherm adapter by Ihor Melnyk <http://ihormelnyk.com/opentherm_adapter>`_ or a compatible Wemos D1 mini shield.
 
-The OpenTherm specification requires the thermostat to talk to the boiler at least once per second, otherwise the boiler falls back to its own control. The plugin therefore sends a request every 0.5 second, independent of the task **Interval**. Every other request is the status message, the others rotate through the CH setpoint, flow, return and DHW temperatures, modulation level, CH pressure, the max. CH setpoint, the DHW setpoint (when set) and the fault flags (only when the boiler reports a fault). Values the boiler does not support are skipped after 3 rejected requests.
+The OpenTherm specification requires the thermostat to talk to the boiler at least once per second, otherwise the boiler falls back to its own control. The plugin therefore sends a request every 0.5 second, independent of the task **Interval**. Every other request is the status message, the others rotate through the CH setpoint, flow, return, outside and DHW temperatures, modulation level, CH pressure, the max. CH setpoint, the DHW setpoint (when set) and the fault flags (only when the boiler reports a fault). Values the boiler does not support are skipped after 3 rejected requests.
 
 The setpoint logic (when to heat and how hot) is not part of this plugin. Use rules, or a home automation controller, to change the setpoint and the CH enable state, for example based on a room temperature sensor.
 
@@ -72,9 +72,9 @@ When no valid reply is received from the boiler for 10 seconds, no data is sent 
 
 At every **Interval** the plugin also writes a status line to the log:
 
-* When connected, at INFO level: the CH and DHW state (active and enabled), flame, a fault with its ASF flags and OEM code, the received temperatures, modulation and pressure, the CH setpoint, and the number of successful and failed requests. For example:
+* When connected, at INFO level: flame, flame request, the CH and DHW state (active and enabled), flame, a fault with its ASF flags and OEM code, the received temperatures (including the outside temperature), modulation and pressure, the CH setpoint, and the number of successful and failed requests. For example:
 
-  ``OT   : Online, CH: on (enabled), DHW: off (enabled), flame: on, Tflow: 52.3C, Treturn: 41.0C, Tdhw: 48.5C, Tset: 55.0C, Modulation: 32.0%, Pressure: 1.4bar, setpoint: 55.0C (ok: 1520, errors: 3)``
+  ``OT   : Online, flame: on, flame request: yes, CH: on (enabled), DHW: off (enabled), Tflow: 52.3C, Treturn: 41.0C, Toutside: 4.5C, Tdhw: 48.5C, Tset: 55.0C, Modulation: 32.0%, Pressure: 1.4bar, setpoint: 55.0C (ok: 1520, errors: 3)``
 
 * When there's no connection, at ERROR level: how long ago the last valid reply was received, and the number of failed requests.
 
@@ -83,13 +83,22 @@ Changes in the connection (connected / no valid reply) are also logged right awa
 Values
 ^^^^^^
 
-* **Tflow**: The boiler flow water temperature (°C).
+The 4 task values can be selected in the **Output Configuration** section. Defaults: ``Tflow``, ``Tset``, ``Modulation`` and ``Status``.
 
-* **Tset**: The CH water setpoint as acknowledged by the boiler (°C).
+* **Tflow**: Boiler flow water temperature (°C).
+* **Tset**: CH water setpoint as acknowledged by the boiler (°C).
+* **Modulation**: Relative modulation level of the burner (%).
+* **Status**: Slave status flags of the boiler. Bit 0 (1): fault, bit 1 (2): CH active, bit 2 (4): DHW active, bit 3 (8): flame on, bit 4 (16): cooling active, bit 5 (32): CH2 active, bit 6 (64): diagnostic indication.
+* **Flame**: Flame on (1) or off (0), as reported by the boiler.
+* **FlameReq**: Flame request: 1 when ESPEasy requests central heating from the boiler (the CH enable bit it sends), 0 otherwise.
+* **Toutside**: Outside temperature (°C), as reported by the boiler (needs an outside sensor connected to the boiler).
+* **Treturn**, **Tdhw**: Return water and DHW temperature (°C).
+* **Pressure**: CH water pressure (bar).
+* **MaxTSet**: Max. CH water setpoint of the boiler (°C).
+* **CHactive**, **DHWactive**, **Fault**: Single status bits (0/1).
+* **Online**: 1 when the boiler replied in the last 10 seconds.
 
-* **Modulation**: The relative modulation level of the burner (%).
-
-* **Status**: The slave status flags of the boiler. Bit 0 (1): fault, bit 1 (2): CH active, bit 2 (4): DHW active, bit 3 (8): flame on, bit 4 (16): cooling active, bit 5 (32): CH2 active, bit 6 (64): diagnostic indication.
+**Flame**, **FlameReq** and **Toutside** are always shown on the Devices page, also when they're not selected as task values. A value the boiler doesn't report (yet) is shown as ``-``.
 
 Commands available
 ^^^^^^^^^^^^^^^^^^
@@ -103,14 +112,8 @@ Get Config Values can be used in Rules, Display plugins, Formulas etc. The squar
 
 * ``[<taskname>#setpoint]``, ``[<taskname>#dhwsetpoint]``: The current CH and DHW setpoints sent to the boiler.
 * ``[<taskname>#ch]``, ``[<taskname>#dhw]``: CH and DHW enabled (1) or disabled (0).
-* ``[<taskname>#tflow]``, ``[<taskname>#treturn]``, ``[<taskname>#tdhw]``: Flow, return and DHW temperatures (°C).
-* ``[<taskname>#tset]``, ``[<taskname>#maxtset]``: Acknowledged CH setpoint and max. CH setpoint of the boiler (°C).
-* ``[<taskname>#modulation]``: Relative modulation level (%).
-* ``[<taskname>#pressure]``: CH water pressure (bar).
-* ``[<taskname>#status]``: Slave status flags (see Values).
-* ``[<taskname>#fault]``, ``[<taskname>#chactive]``, ``[<taskname>#dhwactive]``, ``[<taskname>#flame]``: Single status bits (0/1).
+* All values listed above by their name, e.g. ``[<taskname>#toutside]``, ``[<taskname>#flame]``, ``[<taskname>#flamereq]``, ``[<taskname>#tflow]``, ``[<taskname>#pressure]``, ``[<taskname>#online]``.
 * ``[<taskname>#asf]``, ``[<taskname>#oemfault]``: Application specific fault flags and OEM fault code, read when the boiler reports a fault.
-* ``[<taskname>#online]``: 1 when the boiler replied in the last 10 seconds.
 * ``[<taskname>#errors]``: Number of failed requests since the task was started.
 
 Values that the boiler did not report (yet) are not available.

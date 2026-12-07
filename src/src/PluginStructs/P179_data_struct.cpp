@@ -24,6 +24,7 @@ const __FlashStringHelper* P179_requestName(P179_request_e request) {
     case P179_request_e::Return:      return F("Return temperature");
     case P179_request_e::DHWTemp:     return F("DHW temperature");
     case P179_request_e::Pressure:    return F("CH pressure");
+    case P179_request_e::Outside:     return F("Outside temperature");
     case P179_request_e::MaxCHSet:    return F("Max. CH setpoint");
     case P179_request_e::SetDHW:      return F("DHW setpoint");
     case P179_request_e::Fault:       return F("Fault flags");
@@ -32,10 +33,6 @@ const __FlashStringHelper* P179_requestName(P179_request_e request) {
   return F("");
 }
 
-bool P179_getFloatValue(float value, String& string) {
-  if (isnan(value)) {
-    return false;
-  }
   string = toString(value, 2);
   return true;
 }
@@ -188,6 +185,8 @@ unsigned long P179_data_struct::buildRequest(P179_request_e request) const {
       return OpenTherm::buildRequest(OpenThermMessageType::READ_DATA, OpenThermMessageID::Tdhw, 0);
     case P179_request_e::Pressure:
       return OpenTherm::buildRequest(OpenThermMessageType::READ_DATA, OpenThermMessageID::CHPressure, 0);
+    case P179_request_e::Outside:
+      return OpenTherm::buildRequest(OpenThermMessageType::READ_DATA, OpenThermMessageID::Toutside, 0);
     case P179_request_e::MaxCHSet:
       return OpenTherm::buildRequest(OpenThermMessageType::READ_DATA, OpenThermMessageID::MaxTSet, 0);
     case P179_request_e::SetDHW:
@@ -271,6 +270,9 @@ void P179_data_struct::handleResponse(unsigned long response, OpenThermResponseS
     case P179_request_e::Pressure:
       _pressure = OpenTherm::getFloat(response);
       break;
+    case P179_request_e::Outside:
+      _tOutside = OpenTherm::getFloat(response);
+      break;
     case P179_request_e::MaxCHSet:
       _maxTSet = OpenTherm::getFloat(response);
       break;
@@ -325,12 +327,13 @@ void P179_data_struct::logStatus() const {
   log += F("OT   : Online");
 
   if (_statusValid) {
-    log += strformat(F(", CH: %s (%s), DHW: %s (%s), flame: %s"),
+    log += strformat(F(", flame: %s, flame request: %s, CH: %s (%s), DHW: %s (%s)"),
+                     (_status & P179_STATUS_FLAME) ? "on" : "off",
+                     _chEnabled ? "yes" : "no",
                      (_status & P179_STATUS_CH_ACTIVE) ? "on" : "off",
                      _chEnabled ? "enabled" : "disabled",
                      (_status & P179_STATUS_DHW_ACTIVE) ? "on" : "off",
-                     _dhwEnabled ? "enabled" : "disabled",
-                     (_status & P179_STATUS_FLAME) ? "on" : "off");
+                     _dhwEnabled ? "enabled" : "disabled");
 
     if (_status & P179_STATUS_FAULT) {
       log += strformat(F(", FAULT (ASF: 0x%02X, OEM: %u)"), _asfFlags, static_cast<unsigned int>(_oemFault));
@@ -344,6 +347,7 @@ void P179_data_struct::logStatus() const {
   } values[] = {
     { F("Tflow"),      _tFlow,      F("C") },
     { F("Treturn"),    _tReturn,    F("C") },
+    { F("Toutside"),   _tOutside,   F("C") },
     { F("Tdhw"),       _tDHW,       F("C") },
     { F("Tset"),       _tSet,       F("C") },
     { F("Modulation"), _modulation, F("%") },
@@ -375,13 +379,111 @@ bool P179_data_struct::plugin_read(struct EventStruct *event) {
     return false;
   }
 
-  if (!isnan(_tFlow)) { UserVar.setFloat(event->TaskIndex, 0, _tFlow); }
+  for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
+    const float value = getValue(getSelectedValue(event, i));
 
-  if (!isnan(_tSet)) { UserVar.setFloat(event->TaskIndex, 1, _tSet); }
-
-  if (!isnan(_modulation)) { UserVar.setFloat(event->TaskIndex, 2, _modulation); }
-  UserVar.setFloat(event->TaskIndex, 3, _status);
+    if (!isnan(value)) {
+      UserVar.setFloat(event->TaskIndex, i, value);
+    }
+  }
   return true;
+}
+
+const __FlashStringHelper * P179_data_struct::valueName(P179_value_e value, bool displayString) {
+  switch (value) {
+    case P179_value_e::Tflow:      return displayString ? F("Flow temperature") : F("Tflow");
+    case P179_value_e::Tset:       return displayString ? F("CH setpoint (boiler)") : F("Tset");
+    case P179_value_e::Modulation: return displayString ? F("Modulation") : F("Modulation");
+    case P179_value_e::Status:     return displayString ? F("Status flags") : F("Status");
+    case P179_value_e::Flame:      return displayString ? F("Flame") : F("Flame");
+    case P179_value_e::FlameReq:   return displayString ? F("Flame request (CH requested)") : F("FlameReq");
+    case P179_value_e::Toutside:   return displayString ? F("Outside temperature") : F("Toutside");
+    case P179_value_e::Treturn:    return displayString ? F("Return temperature") : F("Treturn");
+    case P179_value_e::Tdhw:       return displayString ? F("DHW temperature") : F("Tdhw");
+    case P179_value_e::Pressure:   return displayString ? F("CH pressure") : F("Pressure");
+    case P179_value_e::MaxTSet:    return displayString ? F("Max. CH setpoint") : F("MaxTSet");
+    case P179_value_e::CHactive:   return displayString ? F("CH active") : F("CHactive");
+    case P179_value_e::DHWactive:  return displayString ? F("DHW active") : F("DHWactive");
+    case P179_value_e::Fault:      return displayString ? F("Fault") : F("Fault");
+    case P179_value_e::Online:     return displayString ? F("Online") : F("Online");
+    case P179_value_e::NR_VALUES:  break;
+  }
+  return F("");
+}
+
+uint8_t P179_data_struct::valueDecimals(P179_value_e value) {
+  switch (value) {
+    case P179_value_e::Tflow:
+    case P179_value_e::Tset:
+    case P179_value_e::Toutside:
+    case P179_value_e::Treturn:
+    case P179_value_e::Tdhw:
+    case P179_value_e::MaxTSet:
+    case P179_value_e::Pressure:
+      return 1;
+    default:
+      break;
+  }
+  return 0;
+}
+
+P179_value_e P179_data_struct::getSelectedValue(struct EventStruct *event, uint8_t varNr) {
+  const int choice = PCONFIG(P179_QUERY1_CONFIG_POS + varNr);
+
+  if ((choice < 0) || (choice >= static_cast<int>(P179_value_e::NR_VALUES))) {
+    return P179_value_e::Tflow;
+  }
+  return static_cast<P179_value_e>(choice);
+}
+
+bool P179_data_struct::isSelectedValue(struct EventStruct *event, P179_value_e value) {
+  for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
+    if (getSelectedValue(event, i) == value) {
+      return true;
+    }
+  }
+  return false;
+}
+
+float P179_data_struct::getValue(P179_value_e value) const {
+  switch (value) {
+    case P179_value_e::Tflow:      return _tFlow;
+    case P179_value_e::Tset:       return _tSet;
+    case P179_value_e::Modulation: return _modulation;
+    case P179_value_e::Toutside:   return _tOutside;
+    case P179_value_e::Treturn:    return _tReturn;
+    case P179_value_e::Tdhw:       return _tDHW;
+    case P179_value_e::Pressure:   return _pressure;
+    case P179_value_e::MaxTSet:    return _maxTSet;
+    case P179_value_e::FlameReq:   return _chEnabled ? 1.0f : 0.0f;
+    case P179_value_e::Online:     return _online ? 1.0f : 0.0f;
+    default:
+      break;
+  }
+
+  if (!_statusValid) {
+    return NAN;
+  }
+
+  switch (value) {
+    case P179_value_e::Status:    return _status;
+    case P179_value_e::Flame:     return (_status & P179_STATUS_FLAME) ? 1.0f : 0.0f;
+    case P179_value_e::CHactive:  return (_status & P179_STATUS_CH_ACTIVE) ? 1.0f : 0.0f;
+    case P179_value_e::DHWactive: return (_status & P179_STATUS_DHW_ACTIVE) ? 1.0f : 0.0f;
+    case P179_value_e::Fault:     return (_status & P179_STATUS_FAULT) ? 1.0f : 0.0f;
+    default:
+      break;
+  }
+  return NAN;
+}
+
+String P179_data_struct::getValueString(P179_value_e value) const {
+  const float v = getValue(value);
+
+  if (isnan(v)) {
+    return F("-");
+  }
+  return toString(v, valueDecimals(value));
 }
 
 bool P179_data_struct::plugin_write(struct EventStruct *event, const String& string) {
@@ -434,38 +536,26 @@ bool P179_data_struct::plugin_get_config_value(struct EventStruct *event, String
   if (equals(key, F("dhw"))) { string = String(_dhwEnabled ? 1 : 0); return true; }
 
   // Communication state
-  if (equals(key, F("online"))) { string = String(_online ? 1 : 0); return true; }
-
   if (equals(key, F("errors"))) { string = String(_errorCount); return true; }
 
-  // Values from the boiler
-  if (equals(key, F("tflow"))) { return P179_getFloatValue(_tFlow, string); }
+  // Values from the boiler, by (short) value name, e.g. [<taskname>#toutside]
+  for (uint8_t v = 0; v < static_cast<uint8_t>(P179_value_e::NR_VALUES); ++v) {
+    const P179_value_e value = static_cast<P179_value_e>(v);
 
-  if (equals(key, F("tset"))) { return P179_getFloatValue(_tSet, string); }
+    if (key.equalsIgnoreCase(valueName(value, false))) {
+      const float f = getValue(value);
 
-  if (equals(key, F("modulation"))) { return P179_getFloatValue(_modulation, string); }
-
-  if (equals(key, F("treturn"))) { return P179_getFloatValue(_tReturn, string); }
-
-  if (equals(key, F("tdhw"))) { return P179_getFloatValue(_tDHW, string); }
-
-  if (equals(key, F("pressure"))) { return P179_getFloatValue(_pressure, string); }
-
-  if (equals(key, F("maxtset"))) { return P179_getFloatValue(_maxTSet, string); }
+      if (isnan(f)) {
+        return false;
+      }
+      string = toString(f, valueDecimals(value));
+      return true;
+    }
+  }
 
   if (!_statusValid) {
     return false;
   }
-
-  if (equals(key, F("status"))) { string = String(_status); return true; }
-
-  if (equals(key, F("fault"))) { string = String((_status & P179_STATUS_FAULT) ? 1 : 0); return true; }
-
-  if (equals(key, F("chactive"))) { string = String((_status & P179_STATUS_CH_ACTIVE) ? 1 : 0); return true; }
-
-  if (equals(key, F("dhwactive"))) { string = String((_status & P179_STATUS_DHW_ACTIVE) ? 1 : 0); return true; }
-
-  if (equals(key, F("flame"))) { string = String((_status & P179_STATUS_FLAME) ? 1 : 0); return true; }
 
   if (equals(key, F("asf"))) { string = String(_asfFlags); return true; }
 
@@ -487,10 +577,11 @@ void P179_data_struct::webform_show_status() const {
     return;
   }
   addRowLabel(F("State"));
-  addHtml(strformat(F("CH: %s, DHW: %s, flame: %s"),
+  addHtml(strformat(F("Flame: %s, flame request: %s, CH: %s, DHW: %s"),
+                    (_status & P179_STATUS_FLAME) ? "on" : "off",
+                    _chEnabled ? "yes" : "no",
                     (_status & P179_STATUS_CH_ACTIVE) ? "on" : "off",
-                    (_status & P179_STATUS_DHW_ACTIVE) ? "on" : "off",
-                    (_status & P179_STATUS_FLAME) ? "on" : "off"));
+                    (_status & P179_STATUS_DHW_ACTIVE) ? "on" : "off"));
 
   if (_status & P179_STATUS_FAULT) {
     addRowLabel(F("Fault"));
@@ -504,6 +595,7 @@ void P179_data_struct::webform_show_status() const {
   } values[] = {
     { F("Flow temperature"),   _tFlow,      F("&deg;C") },
     { F("Return temperature"), _tReturn,    F("&deg;C") },
+    { F("Outside temperature"), _tOutside,  F("&deg;C") },
     { F("DHW temperature"),    _tDHW,       F("&deg;C") },
     { F("Boiler CH setpoint"), _tSet,       F("&deg;C") },
     { F("Max. CH setpoint"),   _maxTSet,    F("&deg;C") },

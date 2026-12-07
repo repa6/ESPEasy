@@ -11,6 +11,7 @@
 # define P179_DHW_ENABLED           PCONFIG(1)
 # define P179_CH_SETPOINT           PCONFIG_FLOAT(0)
 # define P179_DHW_SETPOINT          PCONFIG_FLOAT(1)
+# define P179_QUERY1_CONFIG_POS     2 // PCONFIG(2) .. PCONFIG(5): selected output value per task value
 
 // The OpenTherm spec. requires the master to communicate at least once per second.
 // We send a request every 500 msec, alternating the Status request with one of the other requests.
@@ -26,11 +27,33 @@ enum class P179_request_e : uint8_t {
   Return,      // ID 28: Return water temperature
   DHWTemp,     // ID 26: DHW temperature
   Pressure,    // ID 18: CH water pressure
+  Outside,     // ID 27: Outside temperature
   MaxCHSet,    // ID 57: Max. CH water setpoint
   SetDHW,      // ID 56: Write DHW setpoint
   Fault,       // ID 5:  Application specific fault flags + OEM fault code
 
   NR_REQUESTS  // Keep last
+};
+
+// Values that can be selected as task value (stored in settings, do not change the order)
+enum class P179_value_e : uint8_t {
+  Tflow = 0,  // Flow water temperature
+  Tset,       // CH setpoint acknowledged by the boiler
+  Modulation, // Relative modulation level
+  Status,     // Slave status flags
+  Flame,      // Flame on (status bit 3)
+  FlameReq,   // Flame request: ESPEasy requests CH from the boiler (CH enable bit sent)
+  Toutside,   // Outside temperature
+  Treturn,    // Return water temperature
+  Tdhw,       // DHW temperature
+  Pressure,   // CH water pressure
+  MaxTSet,    // Max. CH setpoint
+  CHactive,   // CH active (status bit 1)
+  DHWactive,  // DHW active (status bit 2)
+  Fault,      // Fault (status bit 0)
+  Online,     // Boiler replied in the last 10 seconds
+
+  NR_VALUES   // Keep last
 };
 
 struct P179_data_struct : public PluginTaskData_base {
@@ -61,6 +84,19 @@ public:
 
   static float limitSetpoint(float temperature);
 
+  // Value selection helpers
+  static const __FlashStringHelper* valueName(P179_value_e value,
+                                              bool         displayString);
+  static uint8_t                    valueDecimals(P179_value_e value);
+  static P179_value_e               getSelectedValue(struct EventStruct *event,
+                                                     uint8_t             varNr);
+  static bool                       isSelectedValue(struct EventStruct *event,
+                                                    P179_value_e        value);
+
+  // NAN when not (yet) received from the boiler
+  float  getValue(P179_value_e value) const;
+  String getValueString(P179_value_e value) const;
+
 private:
 
   void          sendNextRequest();
@@ -89,6 +125,7 @@ private:
   float   _tDHW       = NAN;
   float   _pressure   = NAN;
   float   _maxTSet    = NAN;
+  float   _tOutside   = NAN;
   uint8_t _status     = 0; // Slave status flags (ID 0, low byte)
   uint8_t _asfFlags   = 0; // Application specific fault flags (ID 5, high byte)
   uint8_t _oemFault   = 0; // OEM fault code (ID 5, low byte)
