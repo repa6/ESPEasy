@@ -225,10 +225,10 @@ void P179_data_struct::handleResponse(unsigned long response, OpenThermResponseS
     # ifndef BUILD_NO_DEBUG
 
     if (loglevelActiveFor(LOG_LEVEL_DEBUG)) {
-      addLog(LOG_LEVEL_DEBUG, strformat(F("OT   : %s: %s, response 0x%08lX"),
+      addLog(LOG_LEVEL_DEBUG, strformat(F("OT   : %s: %s, response 0x%08X"),
                                         String(P179_requestName(request)).c_str(),
                                         OpenTherm::statusToString(status),
-                                        static_cast<unsigned long>(response)));
+                                        static_cast<unsigned int>(response)));
     }
     # endif // ifndef BUILD_NO_DEBUG
     return;
@@ -307,9 +307,9 @@ void P179_data_struct::logStatus() const {
       if (_successCount == 0) {
         log += F("no valid reply from boiler since start");
       } else {
-        log += strformat(F("no valid reply for %lu s"), static_cast<unsigned long>(timePassedSince(_lastSuccess) / 1000));
+        log += strformat(F("no valid reply for %u s"), static_cast<unsigned int>(timePassedSince(_lastSuccess) / 1000));
       }
-      log += strformat(F(" (errors: %lu)"), static_cast<unsigned long>(_errorCount));
+      log += strformat(F(" (errors: %u)"), static_cast<unsigned int>(_errorCount));
       addLog(LOG_LEVEL_ERROR, log);
     }
     return;
@@ -360,10 +360,10 @@ void P179_data_struct::logStatus() const {
       log += v.unit;
     }
   }
-  log += strformat(F(", setpoint: %sC (ok: %lu, errors: %lu)"),
+  log += strformat(F(", setpoint: %sC (ok: %u, errors: %u)"),
                    toString(_chSetpoint, 1).c_str(),
-                   static_cast<unsigned long>(_successCount),
-                   static_cast<unsigned long>(_errorCount));
+                   static_cast<unsigned int>(_successCount),
+                   static_cast<unsigned int>(_errorCount));
   addLog(LOG_LEVEL_INFO, log);
 }
 
@@ -576,9 +576,9 @@ void P179_data_struct::webform_show_status() const {
 
   addRowLabel(F("Connection"));
   addHtml(_online ? F("Online") : F("Offline"));
-  addHtml(strformat(F(" (%lu ok, %lu errors)"),
-                    static_cast<unsigned long>(_successCount),
-                    static_cast<unsigned long>(_errorCount)));
+  addHtml(strformat(F(" (%u ok, %u errors)"),
+                    static_cast<unsigned int>(_successCount),
+                    static_cast<unsigned int>(_errorCount)));
 
   if (!_statusValid) {
     return;
