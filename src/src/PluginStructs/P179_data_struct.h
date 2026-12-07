@@ -1,0 +1,112 @@
+#ifndef PLUGINSTRUCTS_P179_DATA_STRUCT_H
+#define PLUGINSTRUCTS_P179_DATA_STRUCT_H
+
+#include "../../_Plugin_Helper.h"
+
+#ifdef USES_P179
+
+# include <OpenTherm.h>
+
+# define P179_CH_ENABLED            PCONFIG(0)
+# define P179_DHW_ENABLED           PCONFIG(1)
+# define P179_CH_SETPOINT           PCONFIG_FLOAT(0)
+# define P179_DHW_SETPOINT          PCONFIG_FLOAT(1)
+
+// The OpenTherm spec. requires the master to communicate at least once per second.
+// We send a request every 500 msec, alternating the Status request with one of the other requests.
+# define P179_REQUEST_INTERVAL_MS   500
+# define P179_OFFLINE_TIMEOUT_MS    10000 // No valid answer within this time: boiler is considered offline
+# define P179_MAX_INVALID_REPLIES   3     // Data-ID rejected this many times in a row: stop asking for it
+
+enum class P179_request_e : uint8_t {
+  Status = 0,  // ID 0:  Write master status (CH/DHW enable), read slave status
+  SetCH,       // ID 1:  Write CH water setpoint
+  Flow,        // ID 25: Boiler flow water temperature
+  Modulation,  // ID 17: Relative modulation level
+  Return,      // ID 28: Return water temperature
+  DHWTemp,     // ID 26: DHW temperature
+  Pressure,    // ID 18: CH water pressure
+  MaxCHSet,    // ID 57: Max. CH water setpoint
+  SetDHW,      // ID 56: Write DHW setpoint
+  Fault,       // ID 5:  Application specific fault flags + OEM fault code
+
+  NR_REQUESTS  // Keep last
+};
+
+struct P179_data_struct : public PluginTaskData_base {
+public:
+
+  P179_data_struct(struct EventStruct *event);
+  P179_data_struct()                                   = delete;
+  P179_data_struct(const P179_data_struct&)            = delete;
+  P179_data_struct& operator=(const P179_data_struct&) = delete;
+  virtual ~P179_data_struct();
+
+  bool init();
+
+  // Called 50x per second, handles the OpenTherm communication
+  void loop();
+
+  bool plugin_read(struct EventStruct *event);
+
+  bool plugin_write(struct EventStruct *event,
+                    const String      & string);
+
+  bool plugin_get_config_value(struct EventStruct *event,
+                               String            & string) const;
+
+  void webform_show_status() const;
+
+  bool isOnline() const;
+
+  static float limitSetpoint(float temperature);
+
+private:
+
+  void          sendNextRequest();
+  unsigned long buildRequest(P179_request_e request) const;
+  bool          isRequestActive(P179_request_e request) const;
+  void          handleResponse(unsigned long           response,
+                               OpenThermResponseStatus status);
+  void          checkOnlineState();
+  void          logStatus() const;
+
+  OpenTherm *_ot = nullptr;
+  int8_t     _pinIn;
+  int8_t     _pinOut;
+
+  // Control settings
+  bool  _chEnabled;
+  bool  _dhwEnabled;
+  float _chSetpoint;
+  float _dhwSetpoint;
+
+  // Values received from the boiler
+  float   _tFlow      = NAN;
+  float   _tSet       = NAN;
+  float   _modulation = NAN;
+  float   _tReturn    = NAN;
+  float   _tDHW       = NAN;
+  float   _pressure   = NAN;
+  float   _maxTSet    = NAN;
+  uint8_t _status     = 0; // Slave status flags (ID 0, low byte)
+  uint8_t _asfFlags   = 0; // Application specific fault flags (ID 5, high byte)
+  uint8_t _oemFault   = 0; // OEM fault code (ID 5, low byte)
+  bool    _statusValid = false;
+
+  // Communication state
+  P179_request_e _pending       = P179_request_e::NR_REQUESTS;
+  P179_request_e _forced        = P179_request_e::NR_REQUESTS;
+  uint8_t        _rotation      = 0;
+  bool           _statusNext    = true;
+  bool           _waiting       = false;
+  bool           _online        = false;
+  uint32_t       _lastRequest   = 0;
+  uint32_t       _lastSuccess   = 0;
+  uint32_t       _successCount  = 0;
+  uint32_t       _errorCount    = 0;
+  uint8_t        _invalidCount[static_cast<uint8_t>(P179_request_e::NR_REQUESTS)]{};
+};
+
+#endif // ifdef USES_P179
+#endif // ifndef PLUGINSTRUCTS_P179_DATA_STRUCT_H

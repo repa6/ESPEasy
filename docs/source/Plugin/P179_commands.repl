@@ -1,0 +1,48 @@
+.. csv-table::
+  :header: "Command", "Extra information"
+  :widths: 20, 30
+
+  "
+  ``opentherm,setpoint,<temperature>``
+
+  ``[<taskname>].opentherm,setpoint,<temperature>``
+
+  temperature: 0 ... 100 (°C)
+  ","
+  **Set the central heating (CH) water setpoint**
+
+  The new setpoint is sent to the boiler right away. The boiler limits it to its own max. CH setpoint, and many boilers ignore setpoints below ~40°C.
+
+  Example: ``opentherm,setpoint,55``
+  "
+  "
+  ``opentherm,dhwsetpoint,<temperature>``
+
+  ``[<taskname>].opentherm,dhwsetpoint,<temperature>``
+
+  temperature: 0 ... 100 (°C)
+  ","
+  **Set the domestic hot water (DHW) setpoint**
+
+  ``0`` stops sending a DHW setpoint, so the boiler keeps its own setting.
+
+  Example: ``opentherm,dhwsetpoint,45``
+  "
+  "
+  ``opentherm,ch,<0|1>``
+
+  ``[<taskname>].opentherm,ch,<0|1>``
+  ","
+  **Disable or enable central heating (CH)**
+
+  Example: ``opentherm,ch,0``
+  "
+  "
+  ``opentherm,dhw,<0|1>``
+
+  ``[<taskname>].opentherm,dhw,<0|1>``
+  ","
+  **Disable or enable domestic hot water (DHW)**
+
+  Example: ``opentherm,dhw,1``
+  "

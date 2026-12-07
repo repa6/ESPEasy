@@ -509,6 +509,7 @@ There are different released versions of ESP Easy:
    ":ref:`P176_page`","|P176_status|","|P176_status_lb|","P176"
    ":ref:`P177_page`","|P177_status|","|P177_status_lb|","P177"
    ":ref:`P178_page`","|P178_status|","|P178_status_lb|","P178"
+   ":ref:`P179_page`","|P179_status|","|P179_status_lb|","P179"
    ":ref:`P180_page`","|P180_status|","|P180_status_lb|","P180"
 
 
@@ -574,6 +575,8 @@ Energy (Heat)
 -------------
 
 Plugins: |Plugin_Energy_Heat|
+
+Hardware: |P179_usedby|
 
 Environment
 -----------

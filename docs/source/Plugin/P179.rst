@@ -1,0 +1,144 @@
+.. include:: ../Plugin/_plugin_substitutions_p17x.repl
+.. _P179_page:
+
+|P179_typename|
+==================================================
+
+|P179_shortinfo|
+
+Plugin details
+--------------
+
+Type: |P179_type|
+
+Name: |P179_name|
+
+Status: |P179_status|
+
+GitHub: |P179_github|_
+
+Maintainer: |P179_maintainer|
+
+Used libraries: |P179_usedlibraries|
+
+Description
+-----------
+
+OpenTherm is a two-wire protocol used between a room thermostat and a central heating boiler. This plugin makes ESPEasy act as the thermostat (OpenTherm master): it switches central heating (CH) and domestic hot water (DHW) on or off, sends the CH water setpoint (and optionally the DHW setpoint), and reads the status and measured values from the boiler.
+
+The ESP cannot be connected to the OpenTherm wires directly. An OpenTherm adapter is needed, for example the `OpenTherm adapter by Ihor Melnyk <http://ihormelnyk.com/opentherm_adapter>`_ or a compatible Wemos D1 mini shield.
+
+The OpenTherm specification requires the thermostat to talk to the boiler at least once per second, otherwise the boiler falls back to its own control. The plugin therefore sends a request every 0.5 second, independent of the task **Interval**. Every other request is the status message, the others rotate through the CH setpoint, flow, return and DHW temperatures, modulation level, CH pressure, the max. CH setpoint, the DHW setpoint (when set) and the fault flags (only when the boiler reports a fault). Values the boiler does not support are skipped after 3 rejected requests.
+
+The setpoint logic (when to heat and how hot) is not part of this plugin. Use rules, or a home automation controller, to change the setpoint and the CH enable state, for example based on a room temperature sensor.
+
+This plugin is a port of the OpenTherm plugin that was developed in 2019 by okar1 in the `ESPEasy-OpenTherm fork <https://github.com/okar1/ESPEasy-OpenTherm>`_ (as P082, which is the GPS plugin in the main repository).
+
+Configuration
+-------------
+
+* **Name**: Required by ESPEasy, must be unique among the list of available devices/tasks.
+
+* **Enabled**: The device can be disabled or enabled. When not enabled the device should not use any resources.
+
+Sensor
+^^^^^^
+
+* **GPIO -> OT in**: The GPIO connected to the output of the adapter (signal from the boiler). This pin must support interrupts.
+
+* **GPIO -> OT out**: The GPIO connected to the input of the adapter (signal to the boiler).
+
+Boiler control
+^^^^^^^^^^^^^^
+
+* **Enable central heating (CH)**: When checked, the boiler is allowed to heat the CH water.
+
+* **CH water setpoint**: The requested CH water temperature in °C. The boiler limits this to its own max. CH setpoint.
+
+* **Enable domestic hot water (DHW)**: When checked, the boiler is allowed to heat hot water.
+
+* **DHW setpoint**: The requested hot water temperature in °C. Set to 0 to keep the setting of the boiler.
+
+The settings can be changed at runtime using the commands below. Those changes are applied immediately, but are only kept after a reboot when the settings are saved, for example with the ``save`` command.
+
+When the task is running, the settings page also shows the current boiler status and the last received values.
+
+Data Acquisition
+^^^^^^^^^^^^^^^^
+
+* **Interval**: How often the values are sent to the controllers and the ``<taskname>#<valuename>`` events are generated. This does not influence the communication with the boiler. Default 30 seconds.
+
+When no valid reply is received from the boiler for 10 seconds, no data is sent until the communication is restored.
+
+At every **Interval** the plugin also writes a status line to the log:
+
+* When connected, at INFO level: the CH and DHW state (active and enabled), flame, a fault with its ASF flags and OEM code, the received temperatures, modulation and pressure, the CH setpoint, and the number of successful and failed requests. For example:
+
+  ``OT   : Online, CH: on (enabled), DHW: off (enabled), flame: on, Tflow: 52.3C, Treturn: 41.0C, Tdhw: 48.5C, Tset: 55.0C, Modulation: 32.0%, Pressure: 1.4bar, setpoint: 55.0C (ok: 1520, errors: 3)``
+
+* When there's no connection, at ERROR level: how long ago the last valid reply was received, and the number of failed requests.
+
+Changes in the connection (connected / no valid reply) are also logged right away.
+
+Values
+^^^^^^
+
+* **Tflow**: The boiler flow water temperature (°C).
+
+* **Tset**: The CH water setpoint as acknowledged by the boiler (°C).
+
+* **Modulation**: The relative modulation level of the burner (%).
+
+* **Status**: The slave status flags of the boiler. Bit 0 (1): fault, bit 1 (2): CH active, bit 2 (4): DHW active, bit 3 (8): flame on, bit 4 (16): cooling active, bit 5 (32): CH2 active, bit 6 (64): diagnostic indication.
+
+Commands available
+^^^^^^^^^^^^^^^^^^
+
+.. include:: P179_commands.repl
+
+Get Config Values
+^^^^^^^^^^^^^^^^^
+
+Get Config Values can be used in Rules, Display plugins, Formulas etc. The square brackets **are** part of the variable. Replace ``<taskname>`` by the **Name** of the task.
+
+* ``[<taskname>#setpoint]``, ``[<taskname>#dhwsetpoint]``: The current CH and DHW setpoints sent to the boiler.
+* ``[<taskname>#ch]``, ``[<taskname>#dhw]``: CH and DHW enabled (1) or disabled (0).
+* ``[<taskname>#tflow]``, ``[<taskname>#treturn]``, ``[<taskname>#tdhw]``: Flow, return and DHW temperatures (°C).
+* ``[<taskname>#tset]``, ``[<taskname>#maxtset]``: Acknowledged CH setpoint and max. CH setpoint of the boiler (°C).
+* ``[<taskname>#modulation]``: Relative modulation level (%).
+* ``[<taskname>#pressure]``: CH water pressure (bar).
+* ``[<taskname>#status]``: Slave status flags (see Values).
+* ``[<taskname>#fault]``, ``[<taskname>#chactive]``, ``[<taskname>#dhwactive]``, ``[<taskname>#flame]``: Single status bits (0/1).
+* ``[<taskname>#asf]``, ``[<taskname>#oemfault]``: Application specific fault flags and OEM fault code, read when the boiler reports a fault.
+* ``[<taskname>#online]``: 1 when the boiler replied in the last 10 seconds.
+* ``[<taskname>#errors]``: Number of failed requests since the task was started.
+
+Values that the boiler did not report (yet) are not available.
+
+Rules example
+-------------
+
+Simple room thermostat, using a room temperature sensor task named ``Room``, an OpenTherm task named ``Boiler``, and the variable ``%v1%`` as the room setpoint:
+
+.. code-block:: none
+
+  On System#Boot do
+    Let,1,20.5 // Room setpoint
+  Endon
+
+  On Room#Temperature do
+    If [Room#Temperature] < [var#1]-0.2
+      Boiler.opentherm,ch,1
+      Boiler.opentherm,setpoint,55
+    Elseif [Room#Temperature] > [var#1]+0.2
+      Boiler.opentherm,ch,0
+    Endif
+  Endon
+
+Change log
+----------
+
+.. versionchanged:: 2.0
+  ...
+
+  |added| 2026-12-06: Initial release, port of the 2019 OpenTherm plugin from the okar1/ESPEasy-OpenTherm fork.
