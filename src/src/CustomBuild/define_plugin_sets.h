@@ -458,6 +458,34 @@ To create/register a plugin, you have to :
   #endif
 #endif // ifdef PLUGIN_CLIMATE_B_COLLECTION
 
+#ifdef PLUGIN_OT_COLLECTION
+  #ifdef PLUGIN_BUILD_NORMAL
+    #undef PLUGIN_BUILD_NORMAL
+  #endif
+  #define PLUGIN_SET_NONE // Specifically configured below
+  #define CONTROLLER_SET_STABLE
+  #define NOTIFIER_SET_STABLE
+  #ifndef FEATURE_ESPEASY_P2P
+    #define FEATURE_ESPEASY_P2P 1
+  #endif
+  #ifndef FEATURE_I2CMULTIPLEXER
+    #define FEATURE_I2CMULTIPLEXER  1
+  #endif
+  #ifndef FEATURE_TRIGONOMETRIC_FUNCTIONS_RULES
+    #define FEATURE_TRIGONOMETRIC_FUNCTIONS_RULES 1
+  #endif
+  #define KEEP_TRIGONOMETRIC_FUNCTIONS_RULES
+  #ifndef FEATURE_PLUGIN_STATS
+    #define FEATURE_PLUGIN_STATS  1
+  #endif
+  #ifndef FEATURE_CHART_JS
+    #define FEATURE_CHART_JS  1
+  #endif
+  #ifndef FEATURE_RULES_EASY_COLOR_CODE
+    #define FEATURE_RULES_EASY_COLOR_CODE 1
+  #endif
+#endif // ifdef PLUGIN_OT_COLLECTION
+
 #ifdef PLUGIN_BUILD_NORMAL
     #define  PLUGIN_SET_STABLE
     #define  CONTROLLER_SET_STABLE
@@ -1771,6 +1799,9 @@ To create/register a plugin, you have to :
     //#define USES_P099   // XPT2046 Touchscreen
     #define USES_P105   // AHT10/20/21
     #define USES_P134   // A02YYUW
+    #if !defined(USES_P179) && defined(ESP32)
+      #define USES_P179   // Energy (Heat) - OpenTherm boiler
+    #endif
 #endif // ifdef PLUGIN_SET_COLLECTION_A
 
 #ifdef PLUGIN_SET_COLLECTION_B
@@ -2510,6 +2541,115 @@ To create/register a plugin, you have to :
     #endif
   #endif
 #endif // ifdef PLUGIN_CLIMATE_B_COLLECTION
+
+// Collection for OpenTherm boiler control: plugins used on the OT controller
+// plus all temperature sensor plugins.
+#ifdef PLUGIN_OT_COLLECTION
+  #ifndef PLUGIN_DESCR
+    #define PLUGIN_DESCR  "OT"
+  #endif
+
+  #ifndef BUILD_NO_DEBUG
+    #define BUILD_NO_DEBUG
+  #endif
+
+  #ifndef USES_P001
+    #define USES_P001   // Switch input - Switch
+  #endif
+  #ifndef USES_P033
+    #define USES_P033   // Generic - Dummy Device
+  #endif
+  #ifndef USES_P037
+    #define USES_P037   // Generic - MQTT Import
+  #endif
+  #ifndef USES_P004
+    #define USES_P004   // DS18xxx/MAX31xxx 1-Wire Temperature
+  #endif
+  #ifndef USES_P005
+    #define USES_P005   // DHT11/12/22
+  #endif
+  #ifndef USES_P006
+    #define USES_P006   // BMP085/180
+  #endif
+  #ifndef USES_P014
+    #define USES_P014   // SI70xx/HTU21D
+  #endif
+  #ifndef USES_P024
+    #define USES_P024   // MLX90614
+  #endif
+  #ifndef USES_P028
+    #define USES_P028   // BMx280
+  #endif
+  #ifndef USES_P031
+    #define USES_P031   // SHT1x
+  #endif
+  #ifndef USES_P032
+    #define USES_P032   // MS5611
+  #endif
+  #ifndef USES_P034
+    #define USES_P034   // DHT12
+  #endif
+  #ifndef USES_P039
+    #define USES_P039   // Thermosensors (MAX6675/31855/31865)
+  #endif
+  #ifndef USES_P047
+    #define USES_P047   // Soil moisture (incl. temperature)
+  #endif
+  #ifndef USES_P051
+    #define USES_P051   // AM2320
+  #endif
+  #ifndef USES_P068
+    #define USES_P068   // SHT3x
+  #endif
+  #ifndef USES_P069
+    #define USES_P069   // LM75A
+  #endif
+  #ifndef USES_P072
+    #define USES_P072   // HDC10xx
+  #endif
+  #ifndef USES_P105
+    #define USES_P105   // AHT1x/AHT2x/DHT20
+  #endif
+  #ifndef USES_P106
+    #define USES_P106   // BME68x
+  #endif
+  #ifndef USES_P117
+    #define USES_P117   // SCD30 (CO2/Temp/Hum)
+  #endif
+  #ifndef USES_P122
+    #define USES_P122   // SHT2x
+  #endif
+  #ifndef USES_P135
+    #define USES_P135   // SCD4x (CO2/Temp/Hum)
+  #endif
+  #ifndef USES_P150
+    #define USES_P150   // TMP117
+  #endif
+  #ifndef USES_P151
+    #define USES_P151   // Honeywell pressure (incl. temperature)
+  #endif
+  #ifndef USES_P153
+    #define USES_P153   // SHT4x
+  #endif
+  #ifndef USES_P154
+    #define USES_P154   // BMP3xx I2C
+  #endif
+  #ifndef USES_P167
+    #define USES_P167   // SEN5x
+  #endif
+  #ifndef USES_P172
+    #define USES_P172   // BMP3xx SPI
+  #endif
+  #ifndef USES_P173
+    #define USES_P173   // SHTC3
+  #endif
+  #ifndef USES_P177
+    #define USES_P177   // XDB401 pressure (incl. temperature)
+  #endif
+  #if !defined(USES_P179) && defined(ESP32)
+    #define USES_P179   // Energy (Heat) - OpenTherm boiler
+  #endif
+#endif // ifdef PLUGIN_OT_COLLECTION
 
 // Collection of all NeoPixel plugins
 #ifdef PLUGIN_NEOPIXEL_COLLECTION
