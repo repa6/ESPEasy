@@ -123,10 +123,13 @@ void TaskValuesWriterHelper::writeCustom(
   if (!validDeviceIndex(deviceIndex)) { return; }
 
   if (_writeRegularTaskValuesFirst) {
+    // Writing the regular values clears the state, keep the nrDecimals set by the caller for this custom value
+    const uint8_t customNrDecimals = nrDecimals;
     writeRegularTaskValues();
 #if FEATURE_STRING_VARIABLES
     writeDerivedTaskValues();
 #endif
+    nrDecimals = customNrDecimals;
   }
   valueNumber = varNr;
   _isLast     = isLast;

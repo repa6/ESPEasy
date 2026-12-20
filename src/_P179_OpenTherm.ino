@@ -6,6 +6,8 @@
 // #######################################################################################################
 
 /** Changelog:
+ * 2026-12-20 repa6: Extra values keep their decimals, and the Devices page auto-refresh no longer mixes up the
+ *                   extra values (/json writes Flame, FlameReq, Toutside first, like the Devices page)
  * 2026-12-20 repa6: /json lists all boiler values (not only the 4 task values), the Devices page still shows 3 extra
  * 2026-12-20 repa6: Fix: no values at all on the Devices page and in /json when Flame, FlameReq and Toutside
  *                   were all selected as task values
@@ -116,18 +118,22 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
         TaskValuesWriterHelper data(event);
         data.setWriteRegularTaskValuesFirst();
 
+        // Same order as on the Devices page first (Flame, FlameReq, Toutside), as its auto-refresh from /json
+        // matches the values by number. In /json (event->kvWriter set) add all other boiler values after these.
+        for (const P179_value_e v : extra) {
+          if (!P179_data_struct::isSelectedValue(event, v)) {
+            data.nrDecimals = P179_data_struct::valueDecimals(v);
+            data.writeCustom(varNr++, P179_data_struct::valueName(v, false), P179_data->getValueString(v));
+          }
+        }
+
         if (event->kvWriter != nullptr) {
-          // JSON (/json): add every boiler value that is not a task value, so dashboards can show them all
           for (uint8_t i = 0; i < static_cast<uint8_t>(P179_value_e::NR_VALUES); ++i) {
             const P179_value_e v = static_cast<P179_value_e>(i);
 
-            if (!P179_data_struct::isSelectedValue(event, v)) {
-              data.writeCustom(varNr++, P179_data_struct::valueName(v, false), P179_data->getValueString(v));
-            }
-          }
-        } else {
-          for (const P179_value_e v : extra) {
-            if (!P179_data_struct::isSelectedValue(event, v)) {
+            if ((v != P179_value_e::Flame) && (v != P179_value_e::FlameReq) && (v != P179_value_e::Toutside) &&
+                !P179_data_struct::isSelectedValue(event, v)) {
+              data.nrDecimals = P179_data_struct::valueDecimals(v);
               data.writeCustom(varNr++, P179_data_struct::valueName(v, false), P179_data->getValueString(v));
             }
           }
