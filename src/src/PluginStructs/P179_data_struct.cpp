@@ -119,11 +119,7 @@ bool P179_data_struct::isRequestActive(P179_request_e request) const {
     case P179_request_e::SetCH:
       return true; // Always needed to control the boiler
     case P179_request_e::SetDHW:
-
-      if (_dhwSetpoint <= 0.0f) {
-        return false;
-      }
-      break;
+      break; // Written when configured, otherwise read from the boiler
     case P179_request_e::Fault:
 
       if (!_statusValid || ((_status & P179_STATUS_FAULT) == 0)) {
@@ -191,6 +187,10 @@ unsigned long P179_data_struct::buildRequest(P179_request_e request) const {
     case P179_request_e::MaxCHSet:
       return OpenTherm::buildRequest(OpenThermMessageType::READ_DATA, OpenThermMessageID::MaxTSet, 0);
     case P179_request_e::SetDHW:
+
+      if (_dhwSetpoint <= 0.0f) {
+        return OpenTherm::buildRequest(OpenThermMessageType::READ_DATA, OpenThermMessageID::TdhwSet, 0);
+      }
       return OpenTherm::buildRequest(OpenThermMessageType::WRITE_DATA,
                                      OpenThermMessageID::TdhwSet,
                                      OpenTherm::temperatureToData(_dhwSetpoint));
@@ -278,6 +278,7 @@ void P179_data_struct::handleResponse(unsigned long response, OpenThermResponseS
       _maxTSet = OpenTherm::getFloat(response);
       break;
     case P179_request_e::SetDHW:
+      _tDHWSet = OpenTherm::getFloat(response);
       break;
     case P179_request_e::Fault:
       _asfFlags = (response >> 8) & 0xFF;
@@ -351,6 +352,7 @@ void P179_data_struct::logStatus() const {
     { F("Toutside"),   _tOutside,   F("C") },
     { F("Tdhw"),       _tDHW,       F("C") },
     { F("Tset"),       _tSet,       F("C") },
+    { F("TdhwSet"),    _tDHWSet,    F("C") },
     { F("Modulation"), _modulation, F("%") },
     { F("Pressure"),   _pressure,   F("bar") },
   };
@@ -462,6 +464,7 @@ const __FlashStringHelper * P179_data_struct::valueName(P179_value_e value, bool
     case P179_value_e::DHWactive:  return displayString ? F("DHW active") : F("DHWactive");
     case P179_value_e::Fault:      return displayString ? F("Fault") : F("Fault");
     case P179_value_e::Online:     return displayString ? F("Online") : F("Online");
+    case P179_value_e::TdhwSet:    return displayString ? F("DHW setpoint (boiler)") : F("TdhwSet");
     case P179_value_e::NR_VALUES:  break;
   }
   return F("");
@@ -475,6 +478,7 @@ uint8_t P179_data_struct::valueDecimals(P179_value_e value) {
     case P179_value_e::Treturn:
     case P179_value_e::Tdhw:
     case P179_value_e::MaxTSet:
+    case P179_value_e::TdhwSet:
     case P179_value_e::Pressure:
       return 1;
     default:
@@ -522,6 +526,7 @@ float P179_data_struct::getValue(P179_value_e value) const {
     case P179_value_e::Tdhw:       return _tDHW;
     case P179_value_e::Pressure:   return _pressure;
     case P179_value_e::MaxTSet:    return _maxTSet;
+    case P179_value_e::TdhwSet:    return _tDHWSet;
     case P179_value_e::FlameReq:   return _chEnabled ? 1.0f : 0.0f;
     case P179_value_e::Online:     return _online ? 1.0f : 0.0f;
     default:
@@ -666,6 +671,7 @@ void P179_data_struct::webform_show_status() const {
     { F("DHW temperature"),    _tDHW,       F("&deg;C") },
     { F("Boiler CH setpoint"), _tSet,       F("&deg;C") },
     { F("Max. CH setpoint"),   _maxTSet,    F("&deg;C") },
+    { F("Boiler DHW setpoint"), _tDHWSet,   F("&deg;C") },
     { F("Modulation"),         _modulation, F("%") },
     { F("CH pressure"),        _pressure,   F("bar") },
   };

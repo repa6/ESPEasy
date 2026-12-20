@@ -30,7 +30,7 @@ enum class P179_request_e : uint8_t {
   Pressure,    // ID 18: CH water pressure
   Outside,     // ID 27: Outside temperature
   MaxCHSet,    // ID 57: Max. CH water setpoint
-  SetDHW,      // ID 56: Write DHW setpoint
+  SetDHW,      // ID 56: Write DHW setpoint (or read it, when no DHW setpoint is configured)
   Fault,       // ID 5:  Application specific fault flags + OEM fault code
 
   NR_REQUESTS  // Keep last
@@ -53,6 +53,7 @@ enum class P179_value_e : uint8_t {
   DHWactive,  // DHW active (status bit 2)
   Fault,      // Fault (status bit 0)
   Online,     // Boiler replied in the last 10 seconds
+  TdhwSet,    // DHW setpoint as acknowledged/reported by the boiler
 
   NR_VALUES   // Keep last
 };
@@ -132,6 +133,7 @@ private:
   float   _pressure   = NAN;
   float   _maxTSet    = NAN;
   float   _tOutside   = NAN;
+  float   _tDHWSet    = NAN;
   uint8_t _status     = 0; // Slave status flags (ID 0, low byte)
   uint8_t _asfFlags   = 0; // Application specific fault flags (ID 5, high byte)
   uint8_t _oemFault   = 0; // OEM fault code (ID 5, low byte)

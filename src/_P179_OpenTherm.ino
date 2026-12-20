@@ -6,6 +6,7 @@
 // #######################################################################################################
 
 /** Changelog:
+ * 2026-12-20 repa6: Add DHW setpoint value (TdhwSet), read from the boiler when no DHW setpoint is configured
  * 2026-12-20 repa6: Option to publish all values (not only the 4 task values) to the MQTT controller at each Interval
  * 2026-12-07 repa6: Read outside temperature (ID 27), add Flame request. The 4 task values are now selectable,
  *                   Flame, Flame request and Toutside are always shown on the Devices page
