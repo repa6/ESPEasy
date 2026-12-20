@@ -7,6 +7,8 @@
 
 /** Changelog:
  * 2026-12-20 repa6: /json lists all boiler values (not only the 4 task values), the Devices page still shows 3 extra
+ * 2026-12-20 repa6: Fix: no values at all on the Devices page and in /json when Flame, FlameReq and Toutside
+ *                   were all selected as task values
  * 2026-12-20 repa6: opentherm,ch and opentherm,dhw only change the runtime state, they are never stored,
  *                   so after a reboot CH/DHW start with the 'enabled at boot' settings (default: on)
  * 2026-12-20 repa6: Add DHW setpoint value (TdhwSet), read from the boiler when no DHW setpoint is configured
@@ -130,7 +132,10 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
             }
           }
         }
-        success = true;
+
+        // The regular task values are written together with the first extra value. When there was no
+        // extra value to add, return false so they are written the normal way (else nothing shows at all).
+        success = varNr > VARS_PER_TASK;
       }
       break;
     }
