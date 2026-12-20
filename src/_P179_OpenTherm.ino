@@ -6,6 +6,7 @@
 // #######################################################################################################
 
 /** Changelog:
+ * 2026-12-20 repa6: /json lists all boiler values (not only the 4 task values), the Devices page still shows 3 extra
  * 2026-12-20 repa6: opentherm,ch and opentherm,dhw only change the runtime state, they are never stored,
  *                   so after a reboot CH/DHW start with the 'enabled at boot' settings (default: on)
  * 2026-12-20 repa6: Add DHW setpoint value (TdhwSet), read from the boiler when no DHW setpoint is configured
@@ -113,9 +114,20 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
         TaskValuesWriterHelper data(event);
         data.setWriteRegularTaskValuesFirst();
 
-        for (const P179_value_e v : extra) {
-          if (!P179_data_struct::isSelectedValue(event, v)) {
-            data.writeCustom(varNr++, P179_data_struct::valueName(v, false), P179_data->getValueString(v));
+        if (event->kvWriter != nullptr) {
+          // JSON (/json): add every boiler value that is not a task value, so dashboards can show them all
+          for (uint8_t i = 0; i < static_cast<uint8_t>(P179_value_e::NR_VALUES); ++i) {
+            const P179_value_e v = static_cast<P179_value_e>(i);
+
+            if (!P179_data_struct::isSelectedValue(event, v)) {
+              data.writeCustom(varNr++, P179_data_struct::valueName(v, false), P179_data->getValueString(v));
+            }
+          }
+        } else {
+          for (const P179_value_e v : extra) {
+            if (!P179_data_struct::isSelectedValue(event, v)) {
+              data.writeCustom(varNr++, P179_data_struct::valueName(v, false), P179_data->getValueString(v));
+            }
           }
         }
         success = true;
