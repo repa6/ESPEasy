@@ -582,13 +582,13 @@ bool P179_data_struct::plugin_write(struct EventStruct *event, const String& str
       _forced                                                     = P179_request_e::SetDHW;
     }
   } else if (equals(subcommand, F("ch"))) {
-    _chEnabled      = value != 0.0f;
-    P179_CH_ENABLED = _chEnabled ? 1 : 0;
-    _forced         = P179_request_e::Status;
+    // Runtime only: not stored in the settings, so after a reboot the 'at boot' setting applies again
+    _chEnabled = value != 0.0f;
+    _forced    = P179_request_e::Status;
   } else if (equals(subcommand, F("dhw"))) {
-    _dhwEnabled      = value != 0.0f;
-    P179_DHW_ENABLED = _dhwEnabled ? 1 : 0;
-    _forced          = P179_request_e::Status;
+    // Runtime only, see above
+    _dhwEnabled = value != 0.0f;
+    _forced     = P179_request_e::Status;
   } else {
     return false;
   }

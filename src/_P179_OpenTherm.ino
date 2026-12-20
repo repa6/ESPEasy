@@ -6,6 +6,8 @@
 // #######################################################################################################
 
 /** Changelog:
+ * 2026-12-20 repa6: opentherm,ch and opentherm,dhw only change the runtime state, they are never stored,
+ *                   so after a reboot CH/DHW start with the 'enabled at boot' settings (default: on)
  * 2026-12-20 repa6: Add DHW setpoint value (TdhwSet), read from the boiler when no DHW setpoint is configured
  * 2026-12-20 repa6: Option to publish all values (not only the 4 task values) to the MQTT controller at each Interval
  * 2026-12-07 repa6: Read outside temperature (ID 27), add Flame request. The 4 task values are now selectable,
@@ -24,9 +26,10 @@
 /** Commands:
  * opentherm,setpoint,<temperature>     : Set the CH water setpoint (°C)
  * opentherm,dhwsetpoint,<temperature>  : Set the DHW setpoint (°C), 0 = do not send a DHW setpoint
- * opentherm,ch,<0|1>                   : Disable/enable central heating
- * opentherm,dhw,<0|1>                  : Disable/enable domestic hot water
- * Changes are applied immediately, use the 'save' command to keep them after a reboot.
+ * opentherm,ch,<0|1>                   : Disable/enable central heating (runtime only, never stored)
+ * opentherm,dhw,<0|1>                  : Disable/enable domestic hot water (runtime only, never stored)
+ * Changes are applied immediately. Setpoint changes can be kept after a reboot with the 'save' command,
+ * CH/DHW always start with the 'enabled at boot' settings.
  */
 
 # define PLUGIN_179
@@ -147,12 +150,12 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
     case PLUGIN_WEBFORM_LOAD:
     {
       addFormSubHeader(F("Boiler control"));
-      addFormCheckBox(F("Enable central heating (CH)"),        F("ch"),     P179_CH_ENABLED == 1);
+      addFormCheckBox(F("Central heating (CH) enabled at boot"), F("ch"),     P179_CH_ENABLED == 1);
       addFormFloatNumberBox(F("CH water setpoint"),            F("chset"),  P179_CH_SETPOINT,  0.0f, 100.0f, 1, 0.5f);
       addUnit(F("&deg;C"));
       addFormNote(F("The boiler limits this to its own max. CH setpoint. Boilers often ignore setpoints below ~40&deg;C."));
 
-      addFormCheckBox(F("Enable domestic hot water (DHW)"),    F("dhw"),    P179_DHW_ENABLED == 1);
+      addFormCheckBox(F("Domestic hot water (DHW) enabled at boot"), F("dhw"),    P179_DHW_ENABLED == 1);
       addFormFloatNumberBox(F("DHW setpoint"),                 F("dhwset"), P179_DHW_SETPOINT, 0.0f, 100.0f, 1, 0.5f);
       addUnit(F("&deg;C"));
       addFormNote(F("0 = do not send a DHW setpoint, keep the setting of the boiler."));
