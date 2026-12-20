@@ -2,7 +2,12 @@
 
 #ifdef USES_P179
 
+# include "../ESPEasyCore/Controller.h"
+# include "../Globals/CPlugins.h"
+# include "../Globals/Settings.h"
+# include "../Helpers/ESPEasy_Storage.h"
 # include "../Helpers/Numerical.h"
+# include "../Helpers/StringConverter.h"
 # include "../Helpers/StringConverter_Numerical.h"
 # include "../WebServer/Markup.h"
 # include "../WebServer/HTML_wrappers.h"
@@ -371,6 +376,13 @@ bool P179_data_struct::plugin_read(struct EventStruct *event) {
   // Called at the task Interval: periodic status log of the connection and the boiler state
   logStatus();
 
+  # if FEATURE_MQTT
+
+  if (P179_PUBLISH_ALL == 1) {
+    publishAllValues(event);
+  }
+  # endif // if FEATURE_MQTT
+
   if (!_online) {
     return false;
   }
@@ -384,6 +396,54 @@ bool P179_data_struct::plugin_read(struct EventStruct *event) {
   }
   return true;
 }
+
+# if FEATURE_MQTT
+void P179_data_struct::publishAllValues(struct EventStruct *event) const {
+  const controllerIndex_t controllerIndex = firstEnabledMQTT_ControllerIndex();
+
+  if (!validControllerIndex(controllerIndex)) {
+    return;
+  }
+
+  String pubTemplate;
+  bool   retain = false;
+  {
+    MakeControllerSettings(ControllerSettings);
+
+    if (!AllocatedControllerSettings()) {
+      return;
+    }
+    LoadControllerSettings(controllerIndex, *ControllerSettings);
+    pubTemplate = ControllerSettings->Publish;
+    retain      = ControllerSettings->mqtt_retainFlag();
+  }
+
+  if (pubTemplate.isEmpty()) {
+    pubTemplate = F("%sysname%/%tskname%/%valname%");
+  }
+
+  // Values selected as task values are already sent by the controller itself, when it is enabled for this task
+  const bool taskSendsToController = Settings.TaskDeviceSendData[controllerIndex][event->TaskIndex];
+
+  for (uint8_t v = 0; v < static_cast<uint8_t>(P179_value_e::NR_VALUES); ++v) {
+    const P179_value_e value = static_cast<P179_value_e>(v);
+
+    if (taskSendsToController && isSelectedValue(event, value)) {
+      continue;
+    }
+    const float f = getValue(value);
+
+    if (isnan(f)) {
+      continue; // Not (yet) received from the boiler
+    }
+    String topic = pubTemplate;
+    topic.replace(F("%valname%"), valueName(value, false));
+    parseControllerVariables(topic, event, false);
+    MQTTpublish(controllerIndex, event->TaskIndex, std::move(topic), toString(f, valueDecimals(value)), retain);
+  }
+}
+
+# endif // if FEATURE_MQTT
 
 const __FlashStringHelper * P179_data_struct::valueName(P179_value_e value, bool displayString) {
   switch (value) {

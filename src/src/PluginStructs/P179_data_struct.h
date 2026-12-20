@@ -12,6 +12,7 @@
 # define P179_CH_SETPOINT           PCONFIG_FLOAT(0)
 # define P179_DHW_SETPOINT          PCONFIG_FLOAT(1)
 # define P179_QUERY1_CONFIG_POS     2 // PCONFIG(2) .. PCONFIG(5): selected output value per task value
+# define P179_PUBLISH_ALL           PCONFIG(6) // 1 = publish all values to the MQTT controller at each Interval
 
 // The OpenTherm spec. requires the master to communicate at least once per second.
 // We send a request every 500 msec, alternating the Status request with one of the other requests.
@@ -98,6 +99,11 @@ public:
   String getValueString(P179_value_e value) const;
 
 private:
+
+  // Publish all values (except those already sent as task values) to the first enabled MQTT controller
+  # if FEATURE_MQTT
+  void publishAllValues(struct EventStruct *event) const;
+  # endif // if FEATURE_MQTT
 
   void          sendNextRequest();
   unsigned long buildRequest(P179_request_e request) const;

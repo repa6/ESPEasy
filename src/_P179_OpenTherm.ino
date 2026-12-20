@@ -6,6 +6,7 @@
 // #######################################################################################################
 
 /** Changelog:
+ * 2026-12-20 repa6: Option to publish all values (not only the 4 task values) to the MQTT controller at each Interval
  * 2026-12-07 repa6: Read outside temperature (ID 27), add Flame request. The 4 task values are now selectable,
  *                   Flame, Flame request and Toutside are always shown on the Devices page
  * 2026-12-07 repa6: Periodic status log (at the task Interval) with the connection state and the boiler state
@@ -157,6 +158,10 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
 
       addFormNote(F("The OpenTherm link is polled continuously, the Interval only determines how often values are sent."));
 
+      addFormSubHeader(F("MQTT"));
+      addFormCheckBox(F("Publish all values"), F("puball"), P179_PUBLISH_ALL == 1);
+      addFormNote(F("At each Interval, publish all boiler values to the first enabled MQTT controller, using its Publish topic (%valname% = value name)."));
+
       P179_data_struct *P179_data = static_cast<P179_data_struct *>(getPluginTaskData(event->TaskIndex));
 
       if (nullptr != P179_data) {
@@ -173,6 +178,7 @@ boolean Plugin_179(uint8_t function, struct EventStruct *event, String& string)
       P179_DHW_ENABLED  = isFormItemChecked(F("dhw")) ? 1 : 0;
       P179_CH_SETPOINT  = P179_data_struct::limitSetpoint(getFormItemFloat(F("chset")));
       P179_DHW_SETPOINT = P179_data_struct::limitSetpoint(getFormItemFloat(F("dhwset")));
+      P179_PUBLISH_ALL  = isFormItemChecked(F("puball")) ? 1 : 0;
 
       for (uint8_t i = 0; i < VARS_PER_TASK; ++i) {
         const int pconfigIndex = P179_QUERY1_CONFIG_POS + i;
