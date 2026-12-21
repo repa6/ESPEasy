@@ -2646,6 +2646,55 @@ To create/register a plugin, you have to :
   #ifndef USES_P177
     #define USES_P177   // XDB401 pressure (incl. temperature)
   #endif
+  // All display plugins
+  #ifndef USES_P012
+    #define USES_P012   // Display - LCD2004
+  #endif
+  #ifndef USES_P023
+    #define USES_P023   // Display - OLED SSD1306
+  #endif
+  #ifndef USES_P036
+    #define USES_P036   // Display - OLED SSD1306/SH1106 Framed
+  #endif
+  #ifndef USES_P057
+    #define USES_P057   // Display - HT16K33 4 digit clock/num
+  #endif
+  #ifndef USES_P073
+    #define USES_P073   // Display - 7-segment display
+  #endif
+  #ifndef USES_P075
+    #define USES_P075   // Display - Nextion
+  #endif
+  #ifndef USES_P095
+    #define USES_P095   // Display - TFT ILI934x/ILI948x
+  #endif
+  #ifndef USES_P096
+    #define USES_P096   // Display - eInk with Lolin ePaper screen
+  #endif
+  #ifndef USES_P104
+    #define USES_P104   // Display - MAX7219 dot matrix
+  #endif
+  #ifndef USES_P109
+    #define USES_P109   // Display - OLED SSD1306/SH1106 Thermo
+  #endif
+  #ifndef USES_P116
+    #define USES_P116   // Display - ST77xx TFT
+  #endif
+  #ifndef USES_P131
+    #define USES_P131   // Display - NeoPixel Matrix
+  #endif
+  #ifndef USES_P141
+    #define USES_P141   // Display - PCD8544 Nokia 5110 LCD
+  #endif
+  #ifndef USES_P148
+    #define USES_P148   // Display - POWR3xxD/THR3xxD
+  #endif
+  #ifndef USES_P157
+    #define USES_P157   // Display - HT16K33 14-/7-segment
+  #endif
+  #ifndef USES_P165
+    #define USES_P165   // Display - NeoPixel (7-Segment)
+  #endif
   #if !defined(USES_P179) && defined(ESP32)
     #define USES_P179   // Energy (Heat) - OpenTherm boiler
   #endif
