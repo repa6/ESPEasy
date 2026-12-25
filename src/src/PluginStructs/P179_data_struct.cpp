@@ -645,6 +645,21 @@ void P179_data_struct::webform_show_status() const {
                     static_cast<unsigned int>(_successCount),
                     static_cast<unsigned int>(_errorCount)));
 
+  // Current CH/DHW state with a button that toggles it right away, using the runtime only
+  // opentherm,ch / opentherm,dhw commands: no reboot, no settings (flash) write.
+  addHtml(F("<script>function otT(c,v){fetch('/control?cmd=opentherm,'+c+','+v).then(function(){setTimeout(function(){location.reload()},500)})}</script>"));
+  const __FlashStringHelper *labels[] = { F("CH now"), F("DHW now") };
+  const char *cmds[]                  = { "ch", "dhw" };
+  const bool  states[]                = { _chEnabled, _dhwEnabled };
+
+  for (uint8_t i = 0; i < 2; ++i) {
+    addRowLabel(labels[i]);
+    addHtml(states[i] ? F("<b>Enabled</b> ") : F("<b>Disabled</b> "));
+    addHtml(strformat(F("<button type='button' class='button' onclick=\"otT('%s',%d)\">%s</button>"),
+                      cmds[i], states[i] ? 0 : 1, states[i] ? "Disable" : "Enable"));
+  }
+  addFormNote(F("Changes the state right away, without saving. After a reboot the 'enabled at boot' setting applies again."));
+
   if (!_statusValid) {
     return;
   }

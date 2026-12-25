@@ -6,6 +6,8 @@
 // #######################################################################################################
 
 /** Changelog:
+ * 2026-12-25 repa6: Device page shows the current CH and DHW state, with a button to toggle each right away
+ *                   (runtime only, no reboot and no settings write)
  * 2026-12-20 repa6: Extra values keep their decimals, and the Devices page auto-refresh no longer mixes up the
  *                   extra values (/json writes Flame, FlameReq, Toutside first, like the Devices page)
  * 2026-12-20 repa6: /json lists all boiler values (not only the 4 task values), the Devices page still shows 3 extra

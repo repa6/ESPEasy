@@ -9,6 +9,7 @@
 #include "../Helpers/StringConverter.h"
 
 #include "../WebServer/CustomPage.h"
+#include "../WebServer/ESPEasy_WebServer.h"
 #include "../WebServer/HTML_wrappers.h"
 #include "../Static/WebStaticData.h"
 
@@ -255,14 +256,22 @@ bool loadFromFS(String path) {
   }
 #endif // ifdef WEBSERVER_CUSTOM
 
+  // get_ContentType strips a trailing ".src" (raw download, e.g. of a .esp page), so call it
+  // before checking whether the file exists.
+  const bool rawSource = path.endsWith(F(".src"));
+  bool mustCheckCredentials = false;
+  const __FlashStringHelper* contentType  = get_ContentType(path, mustCheckCredentials);
+
+  if (rawSource && !isLoggedIn()) {
+    // Raw source of any file: only when logged in (always true when no admin password is set)
+    return true;
+  }
+
   const bool fileEmbedded = fileIsEmbedded(path);
 
   if (!fileExists(path) && !fileEmbedded) {
     return false;
   }
-
-  bool mustCheckCredentials = false;
-  const __FlashStringHelper* contentType  = get_ContentType(path, mustCheckCredentials);
 
   const bool serve_304 = static_file && 
                          reply_304_not_modified(path); // Reply with a 304 Not Modified
