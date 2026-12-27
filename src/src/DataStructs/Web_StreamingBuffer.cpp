@@ -16,7 +16,8 @@
 #ifdef ESP8266
 #define CHUNKED_BUFFER_SIZE         512
 #else 
-#define CHUNKED_BUFFER_SIZE         1200
+// About 2 full TCP segments (MSS = 1436 bytes) per chunk
+#define CHUNKED_BUFFER_SIZE         2800
 #endif
 
 Web_StreamingBuffer::Web_StreamingBuffer(void) : lowMemorySkip(false),
@@ -103,6 +104,26 @@ Web_StreamingBuffer& Web_StreamingBuffer::addFlashString(PGM_P str, int length) 
 
   checkFull();
 
+  #ifdef ESP32
+
+  // Flash is memory mapped, so copy as large as possible blocks instead of byte-by-byte.
+  size_t remaining = (length < 0) ? strlen(str) : static_cast<size_t>(length);
+  flashStringData += remaining;
+
+  while (remaining > 0) {
+    if (this->buf.length() >= CHUNKED_BUFFER_SIZE) {
+      flush();
+    }
+    const size_t freeSpace   = CHUNKED_BUFFER_SIZE - this->buf.length();
+    const size_t fetchLength = (remaining < freeSpace) ? remaining : freeSpace;
+
+    this->buf.concat(str, static_cast<unsigned int>(fetchLength));
+    str       += fetchLength;
+    remaining -= fetchLength;
+  }
+  return *this;
+  #else // ifdef ESP32
+
   int flush_step = CHUNKED_BUFFER_SIZE - this->buf.length();
   if (flush_step < 1) { flush_step = 0; }
 
@@ -127,6 +148,7 @@ Web_StreamingBuffer& Web_StreamingBuffer::addFlashString(PGM_P str, int length) 
     }
   }
   return *this;
+  #endif // ifdef ESP32
 }
 
 Web_StreamingBuffer& Web_StreamingBuffer::addString(const String& a) {
@@ -220,10 +242,16 @@ void Web_StreamingBuffer::startStream(bool allowOriginAll,
   sentBytes    = 0;
   buf.clear();
   buf.reserve(CHUNKED_BUFFER_SIZE);
-  web_server.client().setNoDelay(true);
 #ifdef ESP32
+
+  // Every chunk is sent using 3 separate writes (chunk size, data, CRLF).
+  // Let the TCP stack combine those into full segments instead of sending a packet per write.
+  // endStream() disables Nagle again to push out the last segment immediately.
+  web_server.client().setNoDelay(false);
   web_server.client().setSSE(false);
-#endif
+#else // ifdef ESP32
+  web_server.client().setNoDelay(true);
+#endif // ifdef ESP32
   
   if (beforeTXRam < 3000) {
     lowMemorySkip = true;
@@ -269,6 +297,9 @@ void Web_StreamingBuffer::endStream() {
   if (!lowMemorySkip) {
     if (buf.length() > 0) { sendContentBlocking(buf); }
     buf.clear();
+    #ifdef ESP32
+    web_server.client().setNoDelay(true);
+    #endif // ifdef ESP32
     sendContentBlocking(buf);
 
     web_server.client().PR_9453_FLUSH_TO_CLEAR();
@@ -367,7 +398,9 @@ void Web_StreamingBuffer::sendContentBlocking(String& data) {
 #endif // if defined(ESP8266) && defined(ARDUINO_ESP8266_RELEASE_2_3_0)
 
   sentBytes += length;
+  #ifdef ESP8266
   delay(1);
+  #endif // ifdef ESP8266
 }
 
 void Web_StreamingBuffer::sendHeaderBlocking(bool allowOriginAll, 

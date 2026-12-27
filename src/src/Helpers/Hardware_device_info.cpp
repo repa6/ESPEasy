@@ -431,6 +431,14 @@ uint32_t getFreeSketchSpace() {
 
 #ifdef ESP32
 
+# ifdef NO_PSRAM_SUPPORT
+
+// Overrides the weak function called from psramInit().
+// Builds without the work-around for the PSRAM cache bug (ESP32 before rev. 3) must never use PSRAM, even when present.
+extern "C" bool testSPIRAM(void) { return false; }
+
+# endif // ifdef NO_PSRAM_SUPPORT
+
 // this function is a replacement for `psramFound()`.
 // `psramFound()` can return true even if no PSRAM is actually installed
 // This new version also checks `esp_spiram_is_initialized` to know if the PSRAM is initialized
