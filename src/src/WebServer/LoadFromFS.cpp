@@ -189,6 +189,25 @@ bool reply_304_not_modified(const String& path) {
 }
 
 // ********************************************************************************
+// ETag for files on the file system not requested via a "static_xxx_" URL.
+// The browser must always check whether its cached copy is still valid, so the ETag must change when the file changes.
+// ********************************************************************************
+static String get_file_ETag(const String& path) {
+  fs::File f = tryOpenFile(path, "r");
+
+  if (!f) { return EMPTY_STRING; }
+
+  const String etag = strformat(
+    F("\"%u-%u-%u\""),
+    Cache.fileCacheClearMoment,
+    static_cast<uint32_t>(f.size()),
+    static_cast<uint32_t>(f.getLastWrite()));
+
+  f.close();
+  return etag;
+}
+
+// ********************************************************************************
 // Determine HTTP content type
 // ********************************************************************************
 const __FlashStringHelper* get_ContentType(String& path, bool& mustCheckCredentials)
@@ -273,8 +292,15 @@ bool loadFromFS(String path) {
     return false;
   }
 
-  const bool serve_304 = static_file && 
-                         reply_304_not_modified(path); // Reply with a 304 Not Modified
+  // Reply with a 304 Not Modified
+  bool   serve_304 = static_file && reply_304_not_modified(path);
+  String fileETag;
+
+  if (!static_file && !mustCheckCredentials) {
+    // Files like images used on custom pages. No need to send them again when not changed.
+    fileETag  = get_file_ETag(path);
+    serve_304 = !fileETag.isEmpty() && web_server.header(F("If-None-Match")).equals(fileETag);
+  }
 
 #ifndef BUILD_NO_DEBUG
 
@@ -296,7 +322,10 @@ bool loadFromFS(String path) {
     sendHeader(F("ETag"),          strformat(F("\"%u-a\""), Cache.fileCacheClearMoment)); // added "-a" to the ETag to match the same encoding
   } else {
     sendHeader(F("Cache-Control"), F("no-cache"));
-    sendHeader(F("ETag"),          F("\"2.0.0\""));
+
+    if (!fileETag.isEmpty()) {
+      sendHeader(F("ETag"), fileETag);
+    }
   }
   sendHeader(F("Vary"), "Accept-Encoding");
 
@@ -325,13 +354,9 @@ bool loadFromFS(String path) {
       }
       web_server.streamFile(f, String(contentType));
       f.close();
-      web_server.client().PR_9453_FLUSH_TO_CLEAR();
+    } else {
+      serveEmbedded(path, contentType, false);
     }
-
-    if (!fileEmbedded) {
-      return false;
-    }
-    serveEmbedded(path, contentType, false);
     web_server.client().PR_9453_FLUSH_TO_CLEAR();
   }
 
