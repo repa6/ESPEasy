@@ -5,12 +5,30 @@
 
 LogBuffer::LogBuffer()
 {
+#ifdef ESP32
+  _mutex = xSemaphoreCreateRecursiveMutexStatic(&_mutexBuffer);
+#endif // ifdef ESP32
+
   for (size_t i = 0; i < NR_LOG_TO_DESTINATIONS; ++i) {
     cache_iterator_pos[i] = LogEntries.begin();
   }
 }
 
+void LogBuffer::lock() const {
+#ifdef ESP32
+  xSemaphoreTakeRecursive(_mutex, portMAX_DELAY);
+#endif // ifdef ESP32
+}
+
+void LogBuffer::unlock() const {
+#ifdef ESP32
+  xSemaphoreGiveRecursive(_mutex);
+#endif // ifdef ESP32
+}
+
 void LogBuffer::add(LogEntry_t&& logEntry) {
+  ScopedLock lock(*this);
+
   clearExpiredEntries();
 
   if (logEntry) {
@@ -32,6 +50,8 @@ void LogBuffer::add(LogEntry_t&& logEntry) {
 bool LogBuffer::getNext(LogDestination logDestination, uint32_t& timestamp, String& message, uint8_t& loglevel)
 {
   if (logDestination >= NR_LOG_TO_DESTINATIONS) { return false; }
+
+  ScopedLock lock(*this);
 
   lastReadTimeStamp[logDestination] = millis();
 
@@ -55,6 +75,9 @@ bool LogBuffer::getNext(LogDestination logDestination, uint32_t& timestamp, Stri
 bool LogBuffer::hasMessages(LogDestination logDestination)
 {
   if (logDestination >= NR_LOG_TO_DESTINATIONS) { return false; }
+
+  ScopedLock lock(*this);
+
   lastReadTimeStamp[logDestination] = millis(); // Reset if we aren't going to fetch a next message
 
   clearExpiredEntries();                        // Cleanup the old stuff first
@@ -87,6 +110,9 @@ void LogBuffer::clearExpiredEntries() {
   }
   #endif // ifdef ESP32
 
+  ScopedLock lock(*this);
+
+  // The lock can be nested, so still need to prevent recursion from within the same task.
   static bool clearExpiredEntriesRunning{};
 
   if (clearExpiredEntriesRunning) { return; }

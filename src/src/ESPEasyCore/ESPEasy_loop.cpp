@@ -20,6 +20,7 @@
 #include "../Helpers/ESPEasyRTC.h"
 #include "../Helpers/ESPEasy_time_calc.h"
 #include "../Helpers/I2C_access.h"
+#include "../Helpers/MainLoopWatchdog.h"
 #include "../Helpers/Misc.h"
 #include "../Helpers/Networking.h"
 #include "../Helpers/PeriodicalActions.h"
@@ -72,6 +73,10 @@ void ESPEasy_loop()
    */
 
   updateLoopStats();
+
+#if FEATURE_MAIN_LOOP_WATCHDOG
+  MainLoopWatchdog::feed();
+#endif // if FEATURE_MAIN_LOOP_WATCHDOG
 
 //  ESPEasy::net::wifi::loopWiFi();
 
