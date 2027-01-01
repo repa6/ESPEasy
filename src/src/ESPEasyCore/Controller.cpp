@@ -182,6 +182,14 @@ void MQTTDisconnect()
   updateMQTTclient_connected();
 }
 
+// PubSubClient expects its socket timeout in seconds, while the controller timeout is in msec.
+// Use at least 3 seconds, so a single lost packet can still be retransmitted before giving up.
+static uint16_t getMQTT_socketTimeout_sec(uint32_t timeout_msec) {
+  const uint32_t timeout_sec = (timeout_msec + 999) / 1000;
+
+  return timeout_sec < 3 ? 3 : timeout_sec;
+}
+
 bool MQTTConnect_prepareClient(controllerIndex_t controller_idx) {
   MakeControllerSettings(ControllerSettings); // -V522
 
@@ -271,7 +279,7 @@ bool MQTTConnect_prepareClient(controllerIndex_t controller_idx) {
 #  endif // ifdef MUSTFIX_CLIENT_TIMEOUT_IN_SECONDS
       MQTTclient.setClient(mqtt);
       MQTTclient.setKeepAlive(ControllerSettings->KeepAliveTime ? ControllerSettings->KeepAliveTime : CONTROLLER_KEEP_ALIVE_TIME_DFLT);
-      MQTTclient.setSocketTimeout(timeout);
+      MQTTclient.setSocketTimeout(getMQTT_socketTimeout_sec(timeout));
       break;
     }
 
@@ -384,7 +392,7 @@ bool MQTTConnect_prepareClient(controllerIndex_t controller_idx) {
 #  endif // ifdef ESP8266
     MQTTclient.setClient(*mqtt_tls);
     MQTTclient.setKeepAlive(ControllerSettings->KeepAliveTime ? ControllerSettings->KeepAliveTime : CONTROLLER_KEEP_ALIVE_TIME_DFLT);
-    MQTTclient.setSocketTimeout(timeout);
+    MQTTclient.setSocketTimeout(getMQTT_socketTimeout_sec(timeout));
 
 
     if (mqttPort == 1883) {
@@ -416,7 +424,7 @@ bool MQTTConnect_prepareClient(controllerIndex_t controller_idx) {
 
   MQTTclient.setClient(mqtt);
   MQTTclient.setKeepAlive(ControllerSettings->KeepAliveTime ? ControllerSettings->KeepAliveTime : CONTROLLER_KEEP_ALIVE_TIME_DFLT);
-  MQTTclient.setSocketTimeout(timeout);
+  MQTTclient.setSocketTimeout(getMQTT_socketTimeout_sec(timeout));
 # endif // if FEATURE_MQTT_TLS
 
   if (ControllerSettings->UseDNS) {
