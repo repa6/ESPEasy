@@ -10,6 +10,11 @@
 
 #include <list>
 
+#ifdef ESP32
+# include <freertos/FreeRTOS.h>
+# include <freertos/semphr.h>
+#endif // ifdef ESP32
+
 /*********************************************************************************************\
 * LogBuffer
 \*********************************************************************************************/
@@ -36,13 +41,37 @@
 typedef std::list<LogEntry_t> LogEntry_queue;
 
 
+// Logs can be added from other tasks than the one running the main loop, like the MQTT background connect task.
+// So every access to the list of log entries must be done while holding the lock.
 struct LogBuffer {
 
+  // Holds the lock for as long as this object is in scope.
+  // May be nested within the same task.
+  class ScopedLock {
+public:
+
+    explicit ScopedLock(const LogBuffer& logBuffer) : _logBuffer(logBuffer) { _logBuffer.lock(); }
+
+    ~ScopedLock() { _logBuffer.unlock(); }
+
+    ScopedLock(const ScopedLock&)            = delete;
+    ScopedLock& operator=(const ScopedLock&) = delete;
+
+private:
+
+    const LogBuffer& _logBuffer;
+  };
+
   LogBuffer();
+
+  LogBuffer(const LogBuffer&)            = delete;
+  LogBuffer& operator=(const LogBuffer&) = delete;
 
   void add(LogEntry_t&& logEntry);
 
   bool isEmpty() const {
+    ScopedLock lock(*this);
+
     return LogEntries.empty();
   }
 
@@ -60,6 +89,14 @@ struct LogBuffer {
   void clearExpiredEntries();
 
 private:
+
+  void lock() const;
+  void unlock() const;
+
+#ifdef ESP32
+  StaticSemaphore_t _mutexBuffer{};
+  SemaphoreHandle_t _mutex{};
+#endif // ifdef ESP32
 
   LogEntry_queue           LogEntries{};
   uint32_t                 lastReadTimeStamp[NR_LOG_TO_DESTINATIONS]{};

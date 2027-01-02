@@ -22,6 +22,7 @@
 #include "../Globals/Device.h"
 #include "../../ESPEasy/net/Globals/ESPEasyWiFiEvent.h"
 #include "../Globals/ESPEasy_Scheduler.h"
+#include "../Globals/Logging.h"
 #include "../Globals/MQTT.h"
 #include "../Globals/Plugins.h"
 #include "../Globals/RulesCalculate.h"
@@ -171,6 +172,8 @@ void MQTTDisconnect()
 # if FEATURE_MQTT_CONNECT_BACKGROUND
 
     if (MQTT_task_data.taskHandle) {
+      // Make sure the task isn't holding the lock on the log buffer when it is deleted.
+      const auto logLock = Logging.getLock();
       vTaskDelete(MQTT_task_data.taskHandle);
       MQTT_task_data.taskHandle = NULL;
     }

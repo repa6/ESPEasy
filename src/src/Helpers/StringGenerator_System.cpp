@@ -2,6 +2,7 @@
 
 #include "../Helpers/ESPEasy_time_calc.h"
 #include "../Helpers/Hardware_device_info.h"
+#include "../Helpers/MainLoopWatchdog.h"
 #include "../Helpers/StringConverter.h"
 
 /*********************************************************************************************\
@@ -357,6 +358,16 @@ String getResetReasonString() {
     reason += F(" CPU1: ");
     reason += getResetReasonString(1);
   }
+  # if FEATURE_MAIN_LOOP_WATCHDOG
+  {
+    const String lastHang = MainLoopWatchdog::getLastHang();
+
+    if (!lastHang.isEmpty()) {
+      reason += F(" - ");
+      reason += lastHang;
+    }
+  }
+  # endif // if FEATURE_MAIN_LOOP_WATCHDOG
   return reason;
   #else // ifdef ESP32
   return ESP.getResetReason();

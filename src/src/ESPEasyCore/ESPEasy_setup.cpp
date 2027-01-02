@@ -31,6 +31,7 @@
 #include "../Helpers/ESPEasy_Storage.h"
 #include "../Helpers/ESPEasy_checks.h"
 #include "../Helpers/Hardware_device_info.h"
+#include "../Helpers/MainLoopWatchdog.h"
 #include "../Helpers/Memory.h"
 #include "../Helpers/Misc.h"
 #include "../Helpers/StringGenerator_System.h"
@@ -311,6 +312,10 @@ void ESPEasy_setup()
   }
 
   readBootCause();
+
+#if FEATURE_MAIN_LOOP_WATCHDOG
+  MainLoopWatchdog::readLastHang();
+#endif // if FEATURE_MAIN_LOOP_WATCHDOG
 
   {
     String log;
@@ -636,5 +641,9 @@ void ESPEasy_setup()
   #ifndef BUILD_NO_RAM_TRACKER
   logMemUsageAfter(F("Scheduler.setIntervalTimerOverride"));
   #endif // ifndef BUILD_NO_RAM_TRACKER
+
+#if FEATURE_MAIN_LOOP_WATCHDOG
+  MainLoopWatchdog::begin();
+#endif // if FEATURE_MAIN_LOOP_WATCHDOG
 }
 

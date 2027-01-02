@@ -271,6 +271,13 @@ void addToLogMove(uint8_t logLevel, String&& str)
   processLogs();
 }
 
+#ifdef ESP32
+
+// See Arduino core main.cpp
+extern TaskHandle_t loopTaskHandle;
+
+#endif // ifdef ESP32
+
 void processLogs(bool serialOnly)
 {
   #ifdef ESP32
@@ -282,6 +289,10 @@ void processLogs(bool serialOnly)
     // is also really not a good idea from an ISR call.
     return;
   }
+
+  // The log writers can only be used from the main loop.
+  // Logs added from any other task are kept in the log buffer until the main loop processes them.
+  if (xTaskGetCurrentTaskHandle() != loopTaskHandle) { return; }
   #endif // ifdef ESP32
   process_serialWriteBuffer();
   Logging.loop(serialOnly);

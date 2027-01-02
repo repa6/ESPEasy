@@ -4896,6 +4896,15 @@ To create/register a plugin, you have to :
 # endif 
 #endif
 
+// Restart the ESP when the main loop did not run for a long time. See Helpers/MainLoopWatchdog.h
+#ifndef FEATURE_MAIN_LOOP_WATCHDOG
+# define FEATURE_MAIN_LOOP_WATCHDOG 0
+#endif
+#if FEATURE_MAIN_LOOP_WATCHDOG && !defined(ESP32)
+# undef FEATURE_MAIN_LOOP_WATCHDOG
+# define FEATURE_MAIN_LOOP_WATCHDOG 0
+#endif
+
 #ifdef ESP32
 // SSDP needs UdpContext, which isn't available for ESP32 (or I don't know what it is called there)
 // TODO TD-er: See https://github.com/gitpeut/esp32SSDP/tree/master

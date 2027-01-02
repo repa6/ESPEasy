@@ -25,6 +25,10 @@ public:
 
   bool logActiveRead(LogDestination logDestination);
 
+  // Keep the returned object in scope to prevent other tasks from accessing the log buffer.
+  // Needed when deleting a task, as the lock would never be released when that task is holding it.
+  LogBuffer::ScopedLock getLock() const { return LogBuffer::ScopedLock(_logBuffer); }
+
 
   // Append to internal buffer, which will only be flushed on consolePrintln
   void consolePrint(const __FlashStringHelper *text);
