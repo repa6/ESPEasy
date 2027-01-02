@@ -24,6 +24,7 @@ namespace MainLoopWatchdog {
 
 constexpr uint32_t HANG_INFO_MAGIC      = 0x4C4F4F50;
 constexpr uint32_t CHECK_INTERVAL_MSEC  = 10000;
+constexpr uint32_t CONFIRM_DELAY_MSEC   = 1000;
 constexpr uint32_t BACKTRACE_MAX_DEPTH  = 12;
 constexpr uint32_t BACKTRACE_WAIT_MSEC  = 1000;
 
@@ -79,12 +80,27 @@ static void storeBacktrace(void *)
 
 # endif // if CONFIG_IDF_TARGET_ARCH_XTENSA
 
+static uint32_t getSecondsSinceLastFeed()
+{
+  // Must read lastFeed before calling millis().
+  // Otherwise the main loop, running on the other core, may feed in between and then lastFeed is newer than 'now'.
+  const uint32_t fed     = lastFeed.load();
+  const int32_t  elapsed = static_cast<int32_t>(millis() - fed);
+
+  return elapsed > 0 ? elapsed / 1000 : 0;
+}
+
 static void watchdogTask(void *)
 {
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(CHECK_INTERVAL_MSEC));
 
-    const uint32_t duration_sec = (millis() - lastFeed.load()) / 1000;
+    if (getSecondsSinceLastFeed() < MAIN_LOOP_WATCHDOG_TIMEOUT_SEC) { continue; }
+
+    // Check again, as a restart must never be based on a single reading.
+    vTaskDelay(pdMS_TO_TICKS(CONFIRM_DELAY_MSEC));
+
+    const uint32_t duration_sec = getSecondsSinceLastFeed();
 
     if (duration_sec >= MAIN_LOOP_WATCHDOG_TIMEOUT_SEC) {
       rtc_hangInfo.duration_sec = duration_sec;
